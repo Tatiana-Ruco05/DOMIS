@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOMIGO · Prototipo de diseño</title>
+  <link rel="stylesheet" href="css/domigo.css">
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+  <header class="studio-top">
+    <span class="brand" id="topBrand"></span>
+    <span class="studio-title">App para domiciliarios · Prototipo de diseño v1</span>
+    <span class="test-badge">Datos de prueba</span>
+    <nav class="tabs" aria-label="Vistas">
+      <button data-view="proto" aria-selected="true">Prototipo navegable</button>
+      <button data-view="gallery" aria-selected="false">Todas las pantallas</button>
+      <button data-view="system" aria-selected="false">Sistema visual</button>
+    </nav>
+  </header>
+
+  <section id="view-proto" class="view on" aria-label="Prototipo navegable">
+    <div class="proto">
+      <aside class="side" id="screenList" aria-label="Pantallas"></aside>
+      <div class="stage-center">
+        <div class="phone"><div class="screen-root" id="app"></div></div>
+      </div>
+      <aside class="side" id="notes" aria-label="Notas de diseño"></aside>
+    </div>
+  </section>
+  <section id="view-gallery" class="view" aria-label="Todas las pantallas"><div class="gallery" id="gallery"></div></section>
+  <section id="view-system" class="view" aria-label="Sistema visual"><div class="system" id="system"></div></section>
+
+  <script src="js/data.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/app.js"></script>
+  <script>document.getElementById('topBrand').outerHTML = window.UI.Brand(20);</script>
+</body>
+</html>

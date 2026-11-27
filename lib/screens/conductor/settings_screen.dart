@@ -1,0 +1,174 @@
+import '../../core/modo_domicilios.dart';
+import 'package:flutter/material.dart';
+import '../../services/api_client.dart';
+import '../../services/cache_service.dart';
+import '../../services/config_cliente_service.dart';
+import '../shared/cambiar_password.dart';
+import '../shared/eliminar_cuenta.dart';
+import '../shared/ui_compartida.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _sonido = true;
+  bool _vibrar = true;
+  bool _notifViaje = true;
+  bool _loading = true;
+  bool _intermunicipal = false;
+  bool _interActivo = false;
+
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _cargarIntermunicipal() async {
+    if (!(await ConfigClienteService.instance.cargar()).intermunicipalActivo) return;
+    try {
+      final v = await ApiClient.instance.getAceptaIntermunicipal();
+      if (mounted) setState(() { _intermunicipal = v; _interActivo = true; });
+    } catch (_) {}
+  }
+
+  Future<void> _cambiarIntermunicipal(bool v) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _intermunicipal = v);
+    try {
+      await ApiClient.instance.setAceptaIntermunicipal(v);
+    } catch (e) {
+      if (mounted) setState(() => _intermunicipal = !v);
+      messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
+  Future<void> _load() async {
+    _cargarIntermunicipal();
+    try {
+      final settings = await ApiClient.instance.getSettings();
+      if (mounted) {
+        setState(() {
+        _sonido = settings['notificacionesSonido'] as bool? ?? true;
+        _loading = false;
+      });
+      }
+    } catch (_) {
+      _loadFromCache();
+    }
+  }
+
+  void _loadFromCache() {
+    setState(() {
+      _sonido = CacheService.instance.getPreference('sonido') as bool? ?? true;
+      _vibrar = CacheService.instance.getPreference('vibrar') as bool? ?? true;
+      _notifViaje = CacheService.instance.getPreference('notifViaje') as bool? ?? true;
+      _loading = false;
+    });
+  }
+
+  Future<void> _save() async {
+    CacheService.instance.setPreference('sonido', _sonido);
+    CacheService.instance.setPreference('vibrar', _vibrar);
+    CacheService.instance.setPreference('notifViaje', _notifViaje);
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ApiClient.instance.updateSettings({'notificacionesSonido': _sonido});
+    } catch (e) {
+      // Antes el error se ignoraba y el usuario creía que se había guardado.
+      messenger.showSnackBar(SnackBar(
+        content: Text('No se pudieron guardar los ajustes: ${e.toString().replaceFirst("Exception: ", "")}'),
+      ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ColoresApp.fondo,
+      appBar: AppBar(
+        backgroundColor: Colors.white, foregroundColor: ColoresApp.textoOscuro, elevation: 0,
+        title: const Text('Ajustes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildSection('Notificaciones', [
+            _buildSwitchItem('Sonido', _sonido, (v) => setState(() { _sonido = v; _save(); })),
+            _buildSwitchItem('Vibrar', _vibrar, (v) => setState(() { _vibrar = v; _save(); })),
+            _buildSwitchItem(kModoDomicilios ? 'Notificaciones de pedidos' : 'Notificaciones de pedido', _notifViaje, (v) => setState(() { _notifViaje = v; _save(); })),
+          ]),
+          if (_interActivo && !kModoDomicilios) ...[
+            const SizedBox(height: 12),
+            _buildSection('Pedidos', [
+              _buildSwitchItem('Acepto pedidos intermunicipales', _intermunicipal, _cambiarIntermunicipal),
+            ]),
+          ],
+          const SizedBox(height: 12),
+          _buildSection('Cuenta', [
+            _buildLinkItem(Icons.lock_outline, 'Cambiar contraseña', () => mostrarDialogoCambiarPassword(context)),
+            _buildLinkItem(Icons.delete_forever_outlined, 'Eliminar mi cuenta', () => mostrarDialogoEliminarCuenta(context)),
+          ]),
+          const SizedBox(height: 12),
+          _buildSection('General', [
+            _buildInfoItem('Versión de la app', '1.0.0'),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSection(String title, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ColoresApp.textoSecundario)),
+        ),
+        TarjetaBlanca(
+          radio: 14,
+          padding: EdgeInsets.zero,
+          child: Column(children: children),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSwitchItem(String label, bool value, ValueChanged<bool> onChanged) {
+    return SwitchListTile(
+      title: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+      value: value,
+      onChanged: onChanged,
+      activeTrackColor: ColoresApp.azul.withValues(alpha: 0.5),
+      activeThumbColor: ColoresApp.azul,
+      dense: true,
+    );
+  }
+
+  Widget _buildInfoItem(String label, String value) {
+    return ListTile(
+      title: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+      trailing: Text(value, style: TextStyle(fontSize: 13, color: ColoresApp.textoSecundario)),
+      dense: true,
+    );
+  }
+
+  Widget _buildLinkItem(IconData icon, String label, VoidCallback onTap) {
+    return ListTile(
+      leading: Icon(icon, size: 22, color: ColoresApp.textoSecundario),
+      title: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+      trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+      onTap: onTap,
+      dense: true,
+    );
+  }
+}

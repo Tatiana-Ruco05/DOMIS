@@ -1,0 +1,501 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../services/api_client.dart';
+import '../../services/driver_location_service.dart';
+import '../../services/server_clock.dart';
+import '../../services/api/http_client.dart';
+import '../shared/cuenta_no_activa_dialog.dart' show esCuentaNoActiva, mostrarCuentaNoActivaDialog;
+import 'earnings_screen.dart';
+import '../../core/formato_dinero.dart';
+import '../shared/ui_compartida.dart';
+
+/// Resultado de enviar la oferta: el monto formateado y cuándo vence.
+class OfertaCreada {
+  final String monto;
+
+  /// Monto numérico (para la tarjeta de "Solicitudes disponibles").
+  final num? montoValor;
+
+  /// Vencimiento en hora del servidor ([ServerClock]); null si el backend no
+  /// envió `expiresAt`.
+  final DateTime? venceEn;
+
+  const OfertaCreada({required this.monto, this.venceEn, this.montoValor});
+
+  /// Con la respuesta de POST /api/trips/:id/offers. La duración se toma de
+  /// `expiresAt - createdAt` (ambas del servidor) para no depender del reloj
+  /// del teléfono.
+  static DateTime? vencimiento(Map<String, dynamic> respuesta) {
+    final expira = DateTime.tryParse(respuesta['expiresAt']?.toString() ?? '');
+    if (expira == null) return null;
+    final creada = DateTime.tryParse(respuesta['createdAt']?.toString() ?? '');
+    if (creada == null) return expira;
+    final ventana = expira.difference(creada);
+    if (ventana.isNegative) return expira;
+    return ServerClock.ahora().add(ventana);
+  }
+}
+
+class HacerOfertaScreen extends StatefulWidget {
+  final dynamic tripId;
+  final String precioCliente;
+  final double ofertaInicial;
+  final String? placa;
+
+  /// El cliente pidió ayuda para cargar/descargar: se muestra el campo Ayuda,
+  /// prellenado con [ayudaSugerida] (la tarifa del conductor según los pisos).
+  final bool requiereAyuda;
+  final num? ayudaSugerida;
+
+  const HacerOfertaScreen({
+    super.key,
+    required this.tripId,
+    this.precioCliente = '\$50.000',
+    this.ofertaInicial = 55000,
+    this.placa,
+    this.requiereAyuda = false,
+    this.ayudaSugerida,
+  });
+
+  @override
+  State<HacerOfertaScreen> createState() => _HacerOfertaScreenState();
+}
+
+class _HacerOfertaScreenState extends State<HacerOfertaScreen> {
+  static const Color _chipBorder = ColoresApp.borde;
+
+  late double _ofertaActual;
+  late TextEditingController _controller;
+  final TextEditingController _mensajeController = TextEditingController();
+  late final TextEditingController _ayudaController =
+      TextEditingController(text: (widget.ayudaSugerida ?? 0).toInt().toString());
+  int get _ayuda => int.tryParse(_ayudaController.text) ?? 0;
+  final FocusNode _ofertaFocus = FocusNode();
+  bool _sending = false;
+
+  final List<double> _incrementos = [2000, 5000, 10000];
+
+  @override
+  void initState() {
+    super.initState();
+    _ofertaActual = widget.ofertaInicial;
+    _controller = TextEditingController(text: _ofertaActual.toInt().toString());
+    _controller.addListener(() {
+      final raw = _controller.text;
+      final digits = raw.replaceAll(RegExp(r'[^\d]'), '');
+      if (digits.isEmpty) {
+        _ofertaActual = 0;
+        return;
+      }
+      _ofertaActual = double.parse(digits);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _mensajeController.dispose();
+    _ayudaController.dispose();
+    _ofertaFocus.dispose();
+    super.dispose();
+  }
+
+  String _formatValue(double value) => formatearPesos(value);
+
+  void _aplicarIncremento(double incremento) {
+    _ofertaActual += incremento;
+    _controller.text = _ofertaActual.toInt().toString();
+    _controller.selection =
+        TextSelection.collapsed(offset: _controller.text.length);
+  }
+
+  Future<void> _enviarOferta() async {
+    final monto = _ofertaActual.toInt();
+    if (monto <= 0) {
+      _snack('Ingresa un monto válido');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final respuesta = await DriverLocationService.instance.conUbicacionFresca(() => ApiClient.instance.makeOffer(widget.tripId, monto,
+          placa: widget.placa, mensaje: _mensajeController.text, montoAyuda: widget.requiereAyuda ? _ayuda : null));
+      if (mounted) {
+        Navigator.of(context).pop(OfertaCreada(
+          monto: _formatValue(_ofertaActual),
+          montoValor: monto,
+          venceEn: OfertaCreada.vencimiento(respuesta),
+        ));
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 429) {
+        _snack('L\u00edmite de ofertas alcanzado. Espera un momento e intenta de nuevo.');
+      } else {
+        // FUERA_DE_ZONA (422), CONDUCTOR_OCUPADO (409), cuenta suspendida o
+        // no verificada (403), viaje sin ofertas (400)...: el backend ya
+        // explica el motivo en espa\u00f1ol.
+        if (esCuentaNoActiva(e) && mounted) {
+          // Suspendido por pago, comprobante en revisión o deuda por encima
+          // del tope: diálogo con el monto y acceso a Pagos (Ganancias).
+          final navigator = Navigator.of(context);
+          unawaited(mostrarCuentaNoActivaDialog(
+            context,
+            e,
+            onIrAPagos: () => navigator.push(MaterialPageRoute(builder: (_) => const EarningsScreen())),
+          ));
+        } else {
+          _snack(e.message);
+        }
+      }
+    } catch (e) {
+      _snack('Error: ${e.toString().replaceFirst("Exception: ", "")}');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: _buildAppBar(),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildPriceClienteCard(),
+                    const SizedBox(height: 24),
+                    _buildMiOfertaSection(),
+                    if (widget.requiereAyuda) ...[
+                      const SizedBox(height: 20),
+                      _buildAyudaSection(),
+                    ],
+                    const SizedBox(height: 20),
+                    _buildMensajeSection(),
+                    const SizedBox(height: 20),
+                    _buildInfoNotes(),
+                  ],
+                ),
+              ),
+            ),
+            _buildBottomButtons(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: true,
+      title: const Text(
+        'Hacer oferta',
+        style: TextStyle(
+          color: ColoresApp.textoOscuro,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+            color: ColoresApp.textoOscuro, size: 20),
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+    );
+  }
+
+  Widget _buildPriceClienteCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: ColoresApp.verdeFondo,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ColoresApp.borde),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.person_outline_rounded,
+                  size: 14, color: ColoresApp.textoSecundario),
+              const SizedBox(width: 5),
+              const Flexible(child: Text(
+                'Precio propuesto por el cliente',
+                style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+              )),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.precioCliente,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: ColoresApp.verde,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiOfertaSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Mi oferta',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: ColoresApp.textoOscuro,
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _controller,
+          focusNode: _ofertaFocus,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: ColoresApp.textoOscuro,
+          ),
+          decoration: InputDecoration(
+            prefixText: '\$',
+            prefixStyle: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: ColoresApp.textoOscuro,
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: ColoresApp.bordeCampo),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: ColoresApp.azul, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: _incrementos.map((inc) {
+            final label = '+ ${formatearPesos(inc)}';
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                    right: inc != _incrementos.last ? 8 : 0),
+                child: GestureDetector(
+                  onTap: () => _aplicarIncremento(inc),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: ColoresApp.azulTenue,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _chipBorder),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        color: ColoresApp.azul,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAyudaSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Ayuda (cargar y descargar)',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: ColoresApp.textoOscuro)),
+        const SizedBox(height: 10),
+        TextField(
+          key: const Key('campo_ayuda'),
+          controller: _ayudaController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ColoresApp.textoOscuro),
+          decoration: InputDecoration(
+            prefixText: '\$',
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: ColoresApp.bordeCampo),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: ColoresApp.azul, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ListenableBuilder(
+          listenable: Listenable.merge([_controller, _ayudaController]),
+          builder: (_, __) => Text(
+            'El cliente verá ${formatearPesos(_ofertaActual + _ayuda)} en total',
+            key: const Key('total_oferta'),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: ColoresApp.textoOscuro),
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text('La ayuda no paga comisión.', style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
+      ],
+    );
+  }
+
+  Widget _buildMensajeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Mensaje (opcional)',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: ColoresApp.textoOscuro,
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _mensajeController,
+          maxLines: 4,
+          minLines: 4,
+          textInputAction: TextInputAction.newline,
+          style: const TextStyle(fontSize: 13, color: ColoresApp.textoOscuro),
+          decoration: InputDecoration(
+            hintText: 'Mensaje opcional (sin teléfonos ni WhatsApp)',
+            hintStyle: const TextStyle(color: ColoresApp.textoSecundario, fontSize: 13),
+            contentPadding: const EdgeInsets.all(14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: ColoresApp.bordeCampo),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: ColoresApp.azul, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoNotes() {
+    const notes = [
+      'Tu oferta será enviada al cliente',
+      'Podrás ver la respuesta en tu bandeja',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: notes
+          .map(
+            (note) => Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('• ',
+                      style:
+                          TextStyle(color: ColoresApp.textoSecundario, fontSize: 13)),
+                  Expanded(
+                    child: Text(
+                      note,
+                      style: const TextStyle(
+                          color: ColoresApp.textoSecundario, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Widget _buildBottomButtons() {
+    return Container(
+      // Por encima de la barra de navegación del teléfono.
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.of(context).padding.bottom),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: ColoresApp.divisor)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _sending ? null : () => Navigator.of(context).maybePop(),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                side: const BorderSide(color: ColoresApp.bordeCampo, width: 1.5),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(
+                  color: ColoresApp.gris,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ElevatedButton(
+              onPressed: _sending ? null : _enviarOferta,
+              style: ElevatedButton.styleFrom(foregroundColor: Colors.white, 
+                backgroundColor: ColoresApp.azul,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              child: _sending
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : const Text(
+                      'Enviar oferta',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

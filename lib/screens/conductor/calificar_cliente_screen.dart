@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import '../../widgets/media_image.dart';
+import '../shared/ui_compartida.dart';
+
+class CalificarClienteScreen extends StatefulWidget {
+  final String nombreCliente;
+  final double ratingActual;
+  final String? avatarUrl;
+  final void Function(int estrellas, String comentario)? onEnviar;
+
+  const CalificarClienteScreen({
+    super.key,
+    this.nombreCliente = 'Maria González',
+    this.ratingActual = 4.8,
+    this.avatarUrl,
+    this.onEnviar,
+  });
+
+  @override
+  State<CalificarClienteScreen> createState() => _CalificarClienteScreenState();
+}
+
+class _CalificarClienteScreenState extends State<CalificarClienteScreen> {
+  int _estrellas = 5;
+  final TextEditingController _comentarioCtrl = TextEditingController();
+
+  static const Color _greenDark = ColoresApp.verdeOscuro;
+
+  static const List<String> _labels = [
+    '', 'Malo', 'Regular', 'Bueno', 'Muy bueno', 'Excelente'
+  ];
+
+  @override
+  void dispose() {
+    _comentarioCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: _buildAppBar(context),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: Column(
+                  children: [
+                    _buildClienteCard(),
+                    const SizedBox(height: 28),
+                    _buildEstrellasSection(),
+                    const SizedBox(height: 24),
+                    _buildComentario(),
+                  ],
+                ),
+              ),
+            ),
+            _buildBotonEnviar(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar(BuildContext context) {
+    return AppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: true,
+      title: const Text(
+        'Califica a tu cliente',
+        style: TextStyle(
+          color: ColoresApp.textoOscuro,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_ios_new_rounded,
+            color: ColoresApp.textoOscuro, size: 20),
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+    );
+  }
+
+  Widget _buildClienteCard() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ColoresApp.divisor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          MediaAvatar(
+            path: widget.avatarUrl,
+            name: widget.nombreCliente,
+            radius: 28,
+            backgroundColor: ColoresApp.verdeFondo,
+            foregroundColor: _greenDark,
+            fontSize: 17,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.nombreCliente,
+                    style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: ColoresApp.textoOscuro)),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.star_rounded, color: ColoresApp.ambar, size: 17),
+                    const SizedBox(width: 4),
+                    Text(widget.ratingActual.toStringAsFixed(1),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: ColoresApp.textoOscuro)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEstrellasSection() {
+    return Column(
+      children: [
+        const Text(
+          '¿Cómo fue tu experiencia?',
+          style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: ColoresApp.textoOscuro),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(5, (i) {
+            final filled = i < _estrellas;
+            return GestureDetector(
+              onTap: () => setState(() => _estrellas = i + 1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(
+                  filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                  color: filled ? ColoresApp.ambar : ColoresApp.bordeCampo,
+                  size: 44,
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 10),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          child: Text(
+            _labels[_estrellas],
+            key: ValueKey(_estrellas),
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: ColoresApp.textoSecundario),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildComentario() {
+    return TextField(
+      controller: _comentarioCtrl,
+      maxLines: 4,
+      minLines: 3,
+      style: const TextStyle(fontSize: 13, color: ColoresApp.textoOscuro),
+      decoration: InputDecoration(
+        hintText: 'Escribe un comentario (opcional)',
+        hintStyle: const TextStyle(color: ColoresApp.textoSecundario, fontSize: 13),
+        contentPadding: const EdgeInsets.all(14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ColoresApp.bordeCampo),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: ColoresApp.azul, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBotonEnviar() {
+    return Container(
+      // Espacio de la barra de navegación del teléfono: con un margen fijo el
+      // botón quedaba debajo de ella.
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.of(context).padding.bottom),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: ColoresApp.divisor)),
+      ),
+      child: BotonPrincipal(
+        texto: 'Enviar calificación',
+        onPressed: widget.onEnviar == null
+            ? null
+            : () => widget.onEnviar!(_estrellas, _comentarioCtrl.text.trim()),
+      ),
+    );
+  }
+}

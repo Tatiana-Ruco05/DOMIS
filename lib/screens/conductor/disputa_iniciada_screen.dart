@@ -1,0 +1,230 @@
+import 'package:flutter/material.dart';
+import '../shared/ui_compartida.dart';
+
+class DisputaIniciadaScreen extends StatelessWidget {
+  final String motivo;
+  final VoidCallback? onVerDetalles;
+  final VoidCallback? onChat;
+  final VoidCallback? onLlamar;
+
+  const DisputaIniciadaScreen({
+    super.key,
+    this.motivo = 'El pedido llegó dañado',
+    this.onVerDetalles,
+    this.onChat,
+    this.onLlamar,
+  });
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const SizedBox(height: 48),
+                    _WarningIcon(),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Disputa iniciada',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: ColoresApp.rojo,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'El cliente ha reportado un problema\ncon la entrega.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: ColoresApp.textoSecundario,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Motivo del problema',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: ColoresApp.textoOscuro,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: ColoresApp.bordeCampo),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        motivo,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: ColoresApp.textoOscuro,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    BotonPrincipal(texto: 'Ver detalles', onPressed: onVerDetalles),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            ),
+            _BottomNavBar(onChat: onChat, onLlamar: onLlamar),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WarningIcon extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 72,
+      height: 72,
+      child: CustomPaint(
+        painter: _TrianglePainter(),
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              '!',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: ColoresApp.rojo,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TrianglePainter extends CustomPainter {
+  static const Color _fill = ColoresApp.rojoFondo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = _fill
+      ..style = PaintingStyle.fill;
+
+    final strokePaint = Paint()
+      ..color = ColoresApp.rojo
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeJoin = StrokeJoin.round;
+
+    final cx = size.width / 2;
+    final top = size.height * 0.06;
+    final bottom = size.height * 0.94;
+    final halfBase = size.width * 0.48;
+
+    final path = Path()
+      ..moveTo(cx, top + 4)
+      ..lineTo(cx + halfBase, bottom)
+      ..lineTo(cx - halfBase, bottom)
+      ..close();
+
+    canvas.drawPath(path, paint);
+    canvas.drawPath(path, strokePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _BottomNavBar extends StatelessWidget {
+  final VoidCallback? onChat;
+  final VoidCallback? onLlamar;
+
+  const _BottomNavBar({this.onChat, this.onLlamar});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: ColoresApp.divisor)),
+        color: Colors.white,
+      ),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          _NavBarItem(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: 'Chat',
+            onTap: onChat,
+          ),
+          _NavBarItem(
+            icon: Icons.phone_outlined,
+            label: 'Llamar',
+            onTap: onLlamar,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavBarItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  const _NavBarItem({
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onTap == null;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 24, color: disabled ? ColoresApp.bordeCampo : ColoresApp.gris),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: disabled ? ColoresApp.bordeCampo : ColoresApp.gris,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

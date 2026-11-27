@@ -1,0 +1,120 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:central_logistica_gv/services/session_monitor_service.dart';
+import 'package:central_logistica_gv/services/api_client.dart';
+import 'package:central_logistica_gv/services/cache_service.dart';
+import 'package:central_logistica_gv/services/auth_response.dart';
+
+class MockApiClient extends Mock implements ApiClient {}
+
+class MockCacheService extends Mock implements CacheService {}
+
+void main() {
+  group('SessionMonitorService', () {
+    late SessionMonitorService service;
+
+    setUp(() {
+      service = SessionMonitorService.instance;
+    });
+
+    tearDown(() async {
+      service.stop();
+    });
+
+    group('start / stop', () {
+      test('start does not throw', () {
+        expect(() => service.start(), returnsNormally);
+      });
+
+      test('start is idempotent', () {
+        service.start();
+        expect(() => service.start(), returnsNormally);
+      });
+
+      test('stop does not throw when not started', () {
+        expect(() => service.stop(), returnsNormally);
+      });
+
+      test('stop is idempotent', () {
+        service.stop();
+        expect(() => service.stop(), returnsNormally);
+      });
+
+      test('start then stop', () {
+        service.start();
+        expect(() => service.stop(), returnsNormally);
+      });
+    });
+
+    group('checkHealth', () {
+      late MockApiClient mockApiClient;
+      late MockCacheService mockCacheService;
+      final authResponse = AuthResponse(
+        token: 'test-token',
+        refreshToken: 'test-refresh',
+        id: 'test-id',
+        nombre: 'Test',
+        apellido: 'User',
+        email: 'test@test.com',
+        rol: 'cliente',
+      );
+
+      setUp(() {
+        mockApiClient = MockApiClient();
+        mockCacheService = MockCacheService();
+      });
+
+      test('stops service when token is null', () async {
+        when(() => mockApiClient.token).thenReturn(null);
+
+        await service.checkHealth(client: mockApiClient);
+
+        verifyNever(() => mockApiClient.getProfile());
+        expect(() => service.stop(), returnsNormally);
+      });
+
+      test('logs ok when profile fetch succeeds', () async {
+        when(() => mockApiClient.token).thenReturn('valid-token');
+        when(() => mockApiClient.getProfile())
+            .thenAnswer((_) async => <String, dynamic>{'id': 'u1'});
+
+        await service.checkHealth(client: mockApiClient);
+
+        verify(() => mockApiClient.getProfile()).called(1);
+      });
+
+      test('falls back to cache and never refreshes manually on failure',
+          () async {
+        when(() => mockApiClient.token).thenReturn('valid-token');
+        when(() => mockApiClient.getProfile())
+            .thenThrow(Exception('Network error'));
+        when(() => mockCacheService.getCachedProfile())
+            .thenReturn({'id': 'cached-u1'});
+        when(() => mockApiClient.refreshToken())
+            .thenAnswer((_) async => authResponse);
+
+        await service.checkHealth(
+            client: mockApiClient, cache: mockCacheService);
+
+        verify(() => mockApiClient.getProfile()).called(1);
+        verify(() => mockCacheService.getCachedProfile()).called(1);
+        // HttpClient ya renueva ante 401 con un refresh compartido: el monitor
+        // no debe competir con él (refresh tokens de un solo uso).
+        verifyNever(() => mockApiClient.refreshToken());
+      });
+
+      test('handles failure gracefully when cache is empty', () async {
+        when(() => mockApiClient.token).thenReturn('valid-token');
+        when(() => mockApiClient.getProfile())
+            .thenThrow(Exception('Network error'));
+        when(() => mockCacheService.getCachedProfile()).thenReturn(null);
+
+        await service.checkHealth(
+            client: mockApiClient, cache: mockCacheService);
+
+        verify(() => mockApiClient.getProfile()).called(1);
+        verifyNever(() => mockApiClient.refreshToken());
+      });
+    });
+  });
+}
