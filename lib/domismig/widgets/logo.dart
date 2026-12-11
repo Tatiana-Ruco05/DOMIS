@@ -3,100 +3,51 @@ import 'package:flutter/material.dart';
 import '../marca.dart';
 import '../tema.dart';
 
-/// Isotipo: pin de ubicación con líneas de velocidad y una flecha de avance.
-/// Dibujado a mano (equivale al SVG `LogoMark` del prototipo, viewBox 56x48).
+/// Isotipo: domiciliario en moto con un pin de ubicación (diseño Domismic).
 class LogoDomi extends StatelessWidget {
   final double alto;
 
-  /// true: pin en tinta y flecha naranja (para fondos claros con acento).
-  final bool tinta;
+  /// true: en blanco (para fondos verdes).
+  final bool claro;
 
-  const LogoDomi({super.key, this.alto = 32, this.tinta = false});
+  const LogoDomi({super.key, this.alto = 32, this.claro = false});
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(alto * 56 / 48, alto),
-      painter: _LogoPainter(
-        pin: tinta ? ColoresDomi.tinta : ColoresDomi.naranja,
-        flecha: tinta ? ColoresDomi.naranja : ColoresDomi.tinta,
-      ),
+    final color = claro ? ColoresDomi.blanco : ColoresDomi.marca;
+    return SizedBox(
+      width: alto * 1.25,
+      height: alto,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(left: 0, bottom: 0, child: Icon(Icons.delivery_dining, size: alto * 0.95, color: color)),
+        Positioned(
+          right: 0,
+          top: -alto * 0.06,
+          child: Icon(Icons.location_on, size: alto * 0.5, color: claro ? ColoresDomi.blanco : ColoresDomi.marca600),
+        ),
+      ]),
     );
   }
 }
 
-class _LogoPainter extends CustomPainter {
-  final Color pin;
-  final Color flecha;
-  _LogoPainter({required this.pin, required this.flecha});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 56, size.height / 48);
-
-    final lineas = Paint()
-      ..color = pin
-      ..strokeWidth = 3.4
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(const Offset(3, 16), const Offset(10, 16), lineas);
-    canvas.drawLine(const Offset(1, 23.5), const Offset(10, 23.5), lineas);
-    canvas.drawLine(const Offset(4, 31), const Offset(10, 31), lineas);
-
-    final gota = Path()
-      ..moveTo(34, 3)
-      ..cubicTo(24.4, 3, 16.6, 10.6, 16.6, 20)
-      ..cubicTo(16.6, 32.6, 34, 45, 34, 45)
-      ..cubicTo(34, 45, 51.4, 32.6, 51.4, 20)
-      ..cubicTo(51.4, 10.6, 43.6, 3, 34, 3)
-      ..close();
-    canvas.drawPath(gota, Paint()..color = pin);
-
-    final chevron = Path()
-      ..moveTo(30, 13.5)
-      ..lineTo(38, 20.5)
-      ..lineTo(30, 27.5);
-    canvas.drawPath(
-      chevron,
-      Paint()
-        ..color = flecha
-        ..strokeWidth = 4.6
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LogoPainter old) => old.pin != pin || old.flecha != flecha;
-}
-
-/// Nombre escrito en dos colores (ver [Marca]).
+/// Nombre de la app en verde (o blanco sobre fondo verde).
 class NombreMarca extends StatelessWidget {
   final double tamano;
+  final bool claro;
 
-  /// Sobre fondo oscuro la primera parte va en blanco.
-  final bool sobreOscuro;
-
-  const NombreMarca({super.key, this.tamano = 20, this.sobreOscuro = false});
+  const NombreMarca({super.key, this.tamano = 20, this.claro = false});
 
   @override
   Widget build(BuildContext context) {
-    final base = TextStyle(
-      fontSize: tamano,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -0.035 * tamano,
-      height: 1,
-    );
-    return Text.rich(
-      TextSpan(children: [
-        TextSpan(
-          text: Marca.nombreParte1,
-          style: base.copyWith(color: sobreOscuro ? ColoresDomi.blanco : ColoresDomi.tinta),
-        ),
-        TextSpan(text: Marca.nombreParte2, style: base.copyWith(color: ColoresDomi.naranja)),
-      ]),
-      semanticsLabel: Marca.nombre,
+    return Text(
+      Marca.nombre,
+      style: TextStyle(
+        fontSize: tamano,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.03 * tamano,
+        height: 1,
+        color: claro ? ColoresDomi.blanco : ColoresDomi.marca600,
+      ),
     );
   }
 }
@@ -104,15 +55,96 @@ class NombreMarca extends StatelessWidget {
 /// Logo + nombre en una fila (encabezados).
 class MarcaHorizontal extends StatelessWidget {
   final double tamano;
-  final bool sobreOscuro;
-  const MarcaHorizontal({super.key, this.tamano = 20, this.sobreOscuro = false});
+  final bool claro;
+  const MarcaHorizontal({super.key, this.tamano = 20, this.claro = false});
 
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      LogoDomi(alto: tamano * 1.35),
+      LogoDomi(alto: tamano * 1.35, claro: claro),
       const SizedBox(width: 6),
-      NombreMarca(tamano: tamano, sobreOscuro: sobreOscuro),
+      NombreMarca(tamano: tamano, claro: claro),
     ]);
   }
+}
+
+/// Ilustración decorativa: edificios en verde claro, colinas y el
+/// domiciliario en moto con una caja de pedido.
+class IlustracionCiudad extends StatelessWidget {
+  final double alto;
+  const IlustracionCiudad({super.key, this.alto = 150});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: alto,
+        width: double.infinity,
+        child: Stack(alignment: Alignment.bottomCenter, children: [
+          const Positioned.fill(child: CustomPaint(painter: _CiudadPainter())),
+          Positioned(
+            bottom: alto * 0.1,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Icon(Icons.delivery_dining, size: alto * 0.5, color: ColoresDomi.marca600),
+              Positioned(
+                left: alto * 0.02,
+                top: alto * 0.04,
+                child: Container(
+                  width: alto * 0.16,
+                  height: alto * 0.13,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2B33D),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _CiudadPainter extends CustomPainter {
+  const _CiudadPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final edificio = Paint()..color = const Color(0xFFD5EEDC);
+    final ventana = Paint()..color = const Color(0xFFF1FAF3);
+    const torres = [
+      // x, ancho, alto (proporciones)
+      (0.04, 0.09, 0.55), (0.14, 0.07, 0.72), (0.22, 0.1, 0.48), (0.34, 0.06, 0.62),
+      (0.6, 0.08, 0.58), (0.7, 0.06, 0.78), (0.78, 0.1, 0.5), (0.9, 0.07, 0.66),
+    ];
+    for (final t in torres) {
+      final r = Rect.fromLTWH(w * t.$1, h * (1 - t.$3), w * t.$2, h * t.$3);
+      canvas.drawRRect(RRect.fromRectAndCorners(r, topLeft: const Radius.circular(3), topRight: const Radius.circular(3)), edificio);
+      for (double y = r.top + 8; y < r.bottom - 14; y += 12) {
+        for (double x = r.left + 5; x < r.right - 6; x += 9) {
+          canvas.drawRect(Rect.fromLTWH(x, y, 4, 5), ventana);
+        }
+      }
+    }
+    final colina = Path()
+      ..moveTo(0, h * 0.82)
+      ..quadraticBezierTo(w * 0.25, h * 0.66, w * 0.5, h * 0.8)
+      ..quadraticBezierTo(w * 0.75, h * 0.94, w, h * 0.74)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(colina, Paint()..color = const Color(0xFF8BD3A0));
+    final suelo = Path()
+      ..moveTo(0, h * 0.92)
+      ..quadraticBezierTo(w * 0.5, h * 0.82, w, h * 0.92)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawPath(suelo, Paint()..color = ColoresDomi.marca);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -25,7 +25,7 @@ class PedidosScreen extends StatelessWidget {
             });
           }
           return RefreshIndicator(
-            color: ColoresDomi.naranja,
+            color: ColoresDomi.marca,
             onRefresh: e.refrescar,
             child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
               if (e.conectado) const _FranjaEnVivo(),

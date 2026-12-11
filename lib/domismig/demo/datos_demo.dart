@@ -21,6 +21,8 @@ class DomiciliarioDemo {
   static const String nombre = 'Andrés Felipe Rojas';
   static const String correo = 'andres.rojas@correo-prueba.co';
   static const String telefono = '300 555 0142';
+  static const String direccion = 'Cra. 24 # 63-40, Galerías';
+  static const String placa = 'XYZ 12F';
   static const String? fotoUrl = null; // null => ilustración por defecto
 }
 
@@ -38,7 +40,7 @@ class DemoDatos {
   static const LatLng miUbicacion = LatLng(4.6662, -74.0572);
 
   /// GET /domiciliario/efectivo
-  static Efectivo efectivo() => Efectivo(registrado: 120000, pagosRecogidaHoy: 46000, actualizado: _hoy(7, 42));
+  static Efectivo efectivo() => Efectivo(registrado: 120000, pagosDesdeRegistro: 46000, actualizado: _hoy(7, 42));
 
   /// GET /domiciliario/pedidos/nuevos
   static List<Pedido> pedidosNuevos() {
@@ -235,6 +237,27 @@ class DemoDatos {
           leida: true),
     ];
   }
+
+  /// GET /domiciliario/billetera/movimientos
+  static List<Movimiento> movimientos() => [
+        Movimiento(tipo: TipoMovimiento.ingreso, concepto: 'Ingreso por domicilio #DMG-2412', fecha: _hoy(9, 31), valor: 7500),
+        Movimiento(
+            tipo: TipoMovimiento.pago, concepto: 'Pago pendiente a la central', fecha: _hoy(9, 15), valor: 3000, pendiente: true),
+        Movimiento(tipo: TipoMovimiento.ingreso, concepto: 'Ingreso por domicilio #DMG-2398', fecha: _ayer(18, 12), valor: 6000),
+        Movimiento(tipo: TipoMovimiento.ingreso, concepto: 'Ingreso por domicilio #DMG-2390', fecha: _ayer(16, 47), valor: 9000),
+        Movimiento(tipo: TipoMovimiento.pago, concepto: 'Liquidación semanal a la central', fecha: _ayer(8, 0), valor: 12000),
+      ];
+
+  /// GET /domiciliario/chat (conversación con la central)
+  static List<MensajeChat> chat() => [
+        MensajeChat(texto: 'Hola, ¿en qué te podemos ayudar?', en: _hoy(7, 30), mio: false),
+      ];
+
+  /// Respuesta automática de prueba (en la etapa real responde una persona de la central).
+  static const String respuestaChat = 'Recibimos tu mensaje. Una persona de la central te responde en breve. (Mensaje de prueba)';
+
+  /// Teléfono de prueba de la central (Ayuda y soporte).
+  static const String telefonoCentral = '601 555 0100';
 
   static const String versionApp = '1.0.0 (diseño)';
 }

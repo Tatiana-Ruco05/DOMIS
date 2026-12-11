@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../demo/datos_demo.dart';
@@ -8,6 +10,7 @@ import '../tema.dart';
 import '../widgets/comunes.dart';
 import '../widgets/controles.dart';
 import '../widgets/mapa_domi.dart';
+import 'chat_screen.dart';
 import 'confirmar_screen.dart';
 import 'inicio_screen.dart';
 import 'navegacion_screen.dart';
@@ -25,18 +28,59 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
   final _e = EstadoDomi.i;
   final _mapa = GlobalKey<MapaDomiState>();
 
-  Future<void> _yaRecogi() async {
-    // Animación "Recogida confirmada" y luego pasa a la entrega.
-    showGeneralDialog<void>(
+  Future<void> _confirmarRecogida(Pedido pedido) async {
+    if (pedido.pagoRecogida > 0) {
+      final confirmada = await showDialog<bool>(
+        context: context,
+        builder: (dialogo) => AlertDialog(
+          title: const Text('Confirmar recogida'),
+          content: Text('¿Recibiste el pedido #${pedido.id} y pagaste ${pesos(pedido.pagoRecogida)}?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogo), child: const Text('Volver')),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogo, true),
+              child: const Text('Confirmar pago y recogida'),
+            ),
+          ],
+        ),
+      );
+      if (confirmada != true) return;
+    }
+    if (mounted && _e.activo?.id == pedido.id) _e.confirmarRecogida();
+  }
+
+  Future<void> _reportarProblema(Pedido pedido, bool recogida) async {
+    final motivo = await showModalBottomSheet<String>(
       context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.white.withValues(alpha: 0.96),
-      pageBuilder: (_, __, ___) => const _RecogidaConfirmada(),
+      showDragHandle: true,
+      builder: (hoja) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          children: [
+            const ListTile(title: Text('¿Qué pasó con el pedido?', style: TextStyle(fontWeight: FontWeight.w700))),
+            for (final opcion in [
+              if (recogida) 'El pedido no está listo' else 'El cliente no contesta',
+              'La dirección es incorrecta',
+              'Otro problema',
+            ])
+              ListTile(title: Text(opcion), onTap: () => Navigator.pop(hoja, opcion)),
+          ],
+        ),
+      ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    _e.confirmarRecogida();
+    if (motivo == null || !mounted) return;
+
+    final etapa = recogida ? 'Recogida' : 'Entrega';
+    final borrador = 'Pedido #${pedido.id}\nEtapa: $etapa\nMotivo: $motivo';
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(borrador: borrador)));
+  }
+
+  Future<void> _cancelar() async {
+    final motivo = await showDialog<String>(context: context, builder: (_) => const _DialogoCancelar());
+    if (motivo == null || !mounted) return;
+    final error = _e.cancelarServicio(motivo);
+    if (error != null) avisar(context, error, icono: Icons.error_outline, color: ColoresDomi.rojoTinta);
   }
 
   void _yaLlegue() {
@@ -55,9 +99,10 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
     final recogida = _e.etapa == Etapa.recogida;
     final destino = recogida ? p.recogida : p.entrega;
     final yo = recogida ? DemoDatos.miUbicacion : p.recogida.punto;
-    final altoMapa = MediaQuery.sizeOf(context).height * 0.34;
+    final altoMapa = MediaQuery.sizeOf(context).height * 0.3;
 
     return Column(children: [
+      _Cabecera(recogida: recogida),
       SizedBox(
         height: altoMapa + 26,
         child: Stack(children: [
@@ -67,13 +112,8 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
               yo: yo,
               destino: destino.punto,
               esRecogida: recogida,
-              margen: EdgeInsets.fromLTRB(48, MediaQuery.paddingOf(context).top + 70, 48, 56),
+              margen: const EdgeInsets.fromLTRB(48, 40, 48, 56),
             ),
-          ),
-          Positioned(
-            top: MediaQuery.paddingOf(context).top + 12,
-            left: 16,
-            child: _PildoraEtapa(recogida: recogida),
           ),
           Positioned(
             right: 16,
@@ -107,6 +147,11 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
                   ),
                   const SizedBox(height: 12),
                   BarraEtapas(enRecogida: recogida),
+                  const SizedBox(height: 12),
+                  _TiempoEstimado(
+                    desde: (recogida ? _e.aceptadoEn : _e.recogidoEn) ?? DateTime.now(),
+                    minutos: recogida ? p.ruta.recogidaMin : p.ruta.entregaMin,
+                  ),
                   const SizedBox(height: 14),
                   Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Expanded(
@@ -116,7 +161,7 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
                       ]),
                     ),
-                    recogida ? const ChipDomi.naranja('Ve a recoger') : const ChipDomi.tinta('Ve a entregar'),
+                    recogida ? const ChipDomi.marca('Ve a recoger') : const ChipDomi.tinta('Ve a entregar'),
                   ]),
                   const SizedBox(height: 12),
                   TarjetaContacto(
@@ -148,36 +193,48 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
                       child: Row(children: [
                         const Icon(Icons.check_circle_outline, size: 18, color: ColoresDomi.verde),
                         const SizedBox(width: 8),
-                        const Text('Pagaste en la recogida', style: TextStyle(fontSize: 14, color: ColoresDomi.gris)),
-                        const Spacer(),
+                        const Expanded(child: Text('Pagaste en la recogida', style: TextStyle(fontSize: 14, color: ColoresDomi.gris))),
+                        const SizedBox(width: 8),
                         Text(pesos(p.pagoRecogida),
                             style: const TextStyle(fontWeight: FontWeight.w700, color: ColoresDomi.tinta2)),
                       ]),
                     ),
+                  ],
+                  if (recogida) ...[
+                    const SizedBox(height: 16),
+                    BotonContorno.rojo(texto: 'Cancelar servicio', icono: Icons.close, alto: 48, onPressed: _cancelar),
                   ],
                 ]),
               ),
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                 decoration: const BoxDecoration(border: Border(top: BorderSide(color: ColoresDomi.linea))),
-                child: Row(children: [
-                  Expanded(
-                    flex: 10,
-                    child: BotonContorno.azul(texto: 'Navegar', icono: Icons.navigation_outlined, onPressed: () => _navegar(p, recogida)),
+                child: Column(children: [
+                  TextButton.icon(
+                    onPressed: () => _reportarProblema(p, recogida),
+                    icon: const Icon(Icons.support_agent, size: 20),
+                    label: const Text('Reportar problema'),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 15,
-                    child: recogida
-                        ? BotonDomi(texto: 'Ya recogí', icono: Icons.check, onPressed: _yaRecogi)
-                        : BotonDomi(
-                            texto: 'Ya llegué',
-                            icono: Icons.flag_outlined,
-                            fondo: ColoresDomi.tinta,
-                            colorTexto: Colors.white,
-                            onPressed: _yaLlegue,
-                          ),
-                  ),
+                  Row(children: [
+                    Expanded(
+                      flex: 10,
+                      child: BotonContorno.azul(
+                        texto: 'Navegar',
+                        icono: Icons.navigation_outlined,
+                        onPressed: () => _navegar(p, recogida),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 15,
+                      child: recogida
+                          ? BotonDomi(texto: 'Confirmar recogida', onPressed: () => _confirmarRecogida(p))
+                          : BotonDomi(
+                              texto: _e.etapa == Etapa.llegada ? 'Confirmar entrega' : 'Ya llegué',
+                              onPressed: _yaLlegue,
+                            ),
+                    ),
+                  ]),
                 ]),
               ),
             ]),
@@ -188,47 +245,127 @@ class _PedidoActivoVistaState extends State<PedidoActivoVista> {
   }
 }
 
-class _PildoraEtapa extends StatelessWidget {
+/// Barra verde: "Servicio en curso" (recogida) o "Hacia el destino" (entrega).
+class _Cabecera extends StatelessWidget {
   final bool recogida;
-  const _PildoraEtapa({required this.recogida});
+  const _Cabecera({required this.recogida});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 40,
-      padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
-      decoration: BoxDecoration(
-        color: recogida ? ColoresDomi.naranja : ColoresDomi.tinta,
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: const [BoxShadow(color: Color(0x2E14161F), blurRadius: 16, offset: Offset(0, 6))],
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(recogida ? Icons.storefront_outlined : Icons.flag_outlined,
-            size: 18, color: recogida ? ColoresDomi.tinta : Colors.white),
-        const SizedBox(width: 8),
+      color: ColoresDomi.marca,
+      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 14, 16, 14),
+      child: Column(children: [
+        Text(recogida ? 'Servicio en curso' : 'Hacia el destino',
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
         Text(recogida ? 'Etapa 1 de 2 · Recogida' : 'Etapa 2 de 2 · Entrega',
-            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: recogida ? ColoresDomi.tinta : Colors.white)),
+            style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.85))),
       ]),
     );
   }
 }
 
-class _RecogidaConfirmada extends StatelessWidget {
-  const _RecogidaConfirmada();
+/// "Tiempo estimado 00:12:30": cuenta regresiva desde que empezó la etapa.
+/// ETAPA DE DISEÑO: los minutos salen de la ruta de prueba; en la etapa real
+/// los da el servicio de rutas.
+class _TiempoEstimado extends StatefulWidget {
+  final DateTime desde;
+  final int minutos;
+  const _TiempoEstimado({required this.desde, required this.minutos});
+
+  @override
+  State<_TiempoEstimado> createState() => _TiempoEstimadoState();
+}
+
+class _TiempoEstimadoState extends State<_TiempoEstimado> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return const Material(
-      color: Colors.transparent,
-      child: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ChuloAnimado(color: ColoresDomi.naranja),
-          SizedBox(height: 20),
-          Text('Recogida confirmada', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-          SizedBox(height: 6),
-          Text('Ahora dirígete al punto de entrega', style: TextStyle(fontSize: 16, color: ColoresDomi.tinta2)),
+    final resta = widget.desde.add(Duration(minutes: widget.minutos)).difference(DateTime.now());
+    final s = resta.isNegative ? 0 : resta.inSeconds;
+    String dos(int v) => v.toString().padLeft(2, '0');
+    final texto = '${dos(s ~/ 3600)}:${dos(s % 3600 ~/ 60)}:${dos(s % 60)}';
+    return Semantics(
+      label: s == 0 ? 'Tiempo estimado cumplido' : 'Tiempo estimado: ${s ~/ 60} minutos',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(color: ColoresDomi.fondo2, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          const Expanded(child: Text('Tiempo estimado', style: TextStyle(fontSize: 14, color: ColoresDomi.tinta2))),
+          const SizedBox(width: 8),
+          const Icon(Icons.timer_outlined, size: 20, color: ColoresDomi.tinta),
+          const SizedBox(width: 6),
+          Text(texto,
+              style: const TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: ColoresDomi.tinta, fontFeatures: [FontFeature.tabularFigures()])),
         ]),
       ),
+    );
+  }
+}
+
+/// Pide el motivo para cancelar el servicio. Devuelve el motivo o null.
+class _DialogoCancelar extends StatefulWidget {
+  const _DialogoCancelar();
+
+  @override
+  State<_DialogoCancelar> createState() => _DialogoCancelarState();
+}
+
+class _DialogoCancelarState extends State<_DialogoCancelar> {
+  static const _motivos = [
+    'El negocio está cerrado',
+    'No puedo llegar al punto de recogida',
+    'Problema con el vehículo',
+    'Otro motivo',
+  ];
+  String? _motivo;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text('¿Cancelar el servicio?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('El pedido vuelve a la central. Cuéntanos por qué:'),
+        const SizedBox(height: 8),
+        RadioGroup<String>(
+          groupValue: _motivo,
+          onChanged: (v) => setState(() => _motivo = v),
+          child: Column(children: [
+            for (final m in _motivos)
+              RadioListTile<String>(
+                value: m,
+                title: Text(m, style: const TextStyle(fontSize: 15)),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                activeColor: ColoresDomi.rojo,
+              ),
+          ]),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Volver')),
+        FilledButton(
+          onPressed: _motivo == null ? null : () => Navigator.pop(context, _motivo),
+          style: FilledButton.styleFrom(backgroundColor: ColoresDomi.rojo),
+          child: const Text('Cancelar servicio'),
+        ),
+      ],
     );
   }
 }

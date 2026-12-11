@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../demo/datos_demo.dart';
 import '../estado.dart';
+import '../marca.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
+import 'chat_screen.dart';
 import 'configuraciones_screen.dart';
-import 'inicio_screen.dart';
 import 'login_screen.dart';
 
 /// Cierra la sesión y vuelve al inicio de sesión.
@@ -16,7 +17,7 @@ Future<void> cerrarSesion(BuildContext context) async {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: const Text('¿Cerrar sesión?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),
       content: Text(EstadoDomi.i.activo != null
-          ? 'Tienes un pedido activo. Si cierras sesión, la central será avisada.'
+          ? 'Tienes un pedido activo. Podrás retomarlo cuando vuelvas a entrar en este dispositivo.'
           : 'Dejarás de recibir pedidos hasta que vuelvas a entrar.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
@@ -36,7 +37,8 @@ Future<void> cerrarSesion(BuildContext context) async {
   );
 }
 
-/// 14. Perfil: foto, nombre, rol, disponibilidad y datos (sin cédula).
+/// 14. Mi perfil: foto, nombre, rol y datos (SIN cédula: regla del
+/// proyecto). Botones de Chat, Configuración y Cerrar sesión.
 class PerfilScreen extends StatelessWidget {
   const PerfilScreen({super.key});
 
@@ -45,60 +47,59 @@ class PerfilScreen extends StatelessWidget {
     final e = EstadoDomi.i;
     return Scaffold(
       backgroundColor: ColoresDomi.fondo2,
-      appBar: barraDomi(context, 'Perfil', volver: false),
-      body: ListenableBuilder(
-        listenable: e,
-        builder: (context, _) => ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
-            child: Column(children: [
-              const AvatarDomi(tamano: 96, anillo: true),
-              const SizedBox(height: 12),
-              const Text(DomiciliarioDemo.nombre,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-              const SizedBox(height: 8),
-              const ChipRol(),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-                decoration: BoxDecoration(
-                  color: e.conectado ? ColoresDomi.verde50 : ColoresDomi.fondo2,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(children: [
-                  PuntoEstado(activo: e.conectado),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(e.conectado ? 'Conectado' : 'Desconectado',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: e.conectado ? ColoresDomi.verdeTinta : ColoresDomi.tinta)),
-                  ),
-                  InterruptorDomi(valor: e.conectado, etiqueta: 'Disponibilidad: conectado', onChanged: e.cambiarConexion),
+      appBar: barraDomi(context, 'Mi perfil', alVolver: () => e.pestana.value = 0),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Row(children: [
+              AvatarDomi(tamano: 84, anillo: true),
+              SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(DomiciliarioDemo.nombre,
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
+                  SizedBox(height: 2),
+                  Text(Marca.rolUsuario, style: TextStyle(fontSize: 14, color: ColoresDomi.gris)),
                 ]),
               ),
             ]),
-          ),
-          const TituloGrupo('Mis datos'),
-          const GrupoFilas(children: [
-            FilaInfo(icono: Icons.mail_outline, rotulo: 'Correo', valor: DomiciliarioDemo.correo),
-            FilaInfo(icono: Icons.phone_outlined, rotulo: 'Teléfono', valor: DomiciliarioDemo.telefono),
-            FilaInfo(icono: Icons.badge_outlined, rotulo: 'ID de domiciliario', valor: DomiciliarioDemo.id),
-          ]),
-          const TituloGrupo('Cuenta'),
-          GrupoFilas(children: [
-            FilaAccion(icono: Icons.history, texto: 'Historial de pedidos', onTap: () => e.pestana.value = 1),
-            FilaAccion(
-              icono: Icons.tune,
-              texto: 'Configuraciones',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfiguracionesScreen())),
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: ColoresDomi.linea),
+            const SizedBox(height: 4),
+            const FilaInfo(icono: Icons.phone_outlined, rotulo: 'Teléfono', valor: DomiciliarioDemo.telefono),
+            const FilaInfo(icono: Icons.mail_outline, rotulo: 'Correo', valor: DomiciliarioDemo.correo),
+            const FilaInfo(icono: Icons.location_on_outlined, rotulo: 'Dirección', valor: DomiciliarioDemo.direccion),
+            const FilaInfo(icono: Icons.two_wheeler, rotulo: 'Placa', valor: DomiciliarioDemo.placa),
+            const FilaInfo(icono: Icons.badge_outlined, rotulo: 'ID de domiciliario', valor: DomiciliarioDemo.id),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 50,
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatScreen())),
+                icon: const Icon(Icons.chat_bubble_outline, size: 20),
+                label: const Text('Chat'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: ColoresDomi.marca,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
-            FilaAccion(icono: Icons.logout, texto: 'Cerrar sesión', peligro: true, onTap: () => cerrarSesion(context)),
           ]),
+        ),
+        const SizedBox(height: 16),
+        GrupoFilas(margen: EdgeInsets.zero, children: [
+          FilaAccion(
+            icono: Icons.settings_outlined,
+            texto: 'Configuración',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConfiguracionesScreen())),
+          ),
+          FilaAccion(icono: Icons.logout, texto: 'Cerrar sesión', peligro: true, onTap: () => cerrarSesion(context)),
         ]),
-      ),
+      ]),
     );
   }
 }
@@ -106,12 +107,13 @@ class PerfilScreen extends StatelessWidget {
 /// Grupo de filas en una tarjeta blanca con separadores.
 class GrupoFilas extends StatelessWidget {
   final List<Widget> children;
-  const GrupoFilas({super.key, required this.children});
+  final EdgeInsets margen;
+  const GrupoFilas({super.key, required this.children, this.margen = const EdgeInsets.symmetric(horizontal: 16)});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      margin: margen,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
       child: Column(children: [

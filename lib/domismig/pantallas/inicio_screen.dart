@@ -4,15 +4,17 @@ import 'package:flutter/services.dart';
 import '../demo/datos_demo.dart';
 import '../estado.dart';
 import '../formato.dart';
+import '../marca.dart';
 import '../modelos.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
-import '../widgets/logo.dart';
+import 'navegacion_screen.dart';
 import 'notificaciones_screen.dart';
 import 'pedidos_screen.dart';
 import 'principal_screen.dart';
 
-/// 3. Inicio: encabezado, disponibilidad, efectivo y pedidos nuevos.
+/// 3. Inicio: encabezado verde (foto, nombre, estado de la cuenta),
+/// ganancias y domicilios de hoy, y domicilios disponibles.
 class InicioVista extends StatelessWidget {
   final VoidCallback onMenu;
   const InicioVista({super.key, required this.onMenu});
@@ -24,38 +26,34 @@ class InicioVista extends StatelessWidget {
       listenable: e,
       builder: (context, _) {
         final mas = e.conectado && !e.cargando && e.pedidos.length > 2;
-        return SafeArea(
-          bottom: false,
-          child: RefreshIndicator(
-            color: ColoresDomi.naranja,
-            onRefresh: e.refrescar,
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                _Encabezado(onMenu: onMenu),
-                const TarjetaDisponibilidad(),
-                const _TarjetaEfectivo(),
-                _TituloPedidos(),
-                ...bloquePedidos(context, limite: 2),
-                if (mas)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PedidosScreen())),
-                      style: TextButton.styleFrom(
-                        foregroundColor: ColoresDomi.azul,
-                        minimumSize: const Size(double.infinity, 48),
-                        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                      ),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text('Ver los ${e.pedidos.length} pedidos nuevos'),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.arrow_forward, size: 18),
-                      ]),
+        return RefreshIndicator(
+          color: ColoresDomi.marca,
+          onRefresh: e.refrescar,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              _Encabezado(onMenu: onMenu),
+              Transform.translate(offset: const Offset(0, -30), child: const _Resumen()),
+              _TituloPedidos(),
+              ...bloquePedidos(context, limite: 2),
+              if (mas)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PedidosScreen())),
+                    style: TextButton.styleFrom(
+                      foregroundColor: ColoresDomi.marca600,
+                      minimumSize: const Size(double.infinity, 48),
+                      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                     ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text('Ver los ${e.pedidos.length} domicilios disponibles'),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.arrow_forward, size: 18),
+                    ]),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         );
       },
@@ -63,21 +61,20 @@ class InicioVista extends StatelessWidget {
   }
 }
 
-/// Lista de pedidos o el estado vacío / desconectado / cargando.
+/// Lista de pedidos o el estado vacío / cuenta inactiva / cargando.
 List<Widget> bloquePedidos(BuildContext context, {int? limite}) {
   final e = EstadoDomi.i;
   if (!e.conectado) {
     return [
       _Vacio(
-        icono: Icons.two_wheeler,
+        icono: Icons.power_settings_new,
         colorIcono: ColoresDomi.gris,
         fondoIcono: Colors.white,
-        titulo: 'Estás desconectado',
-        texto: 'Conéctate para empezar a recibir pedidos nuevos.',
+        titulo: 'Tu cuenta está inactiva',
+        texto: 'Actívala para empezar a recibir domicilios.',
         accion: BotonChico(
-          texto: 'Conectarme',
-          fondo: ColoresDomi.verde,
-          color: Colors.white,
+          texto: 'Activar cuenta',
+          fondo: ColoresDomi.marca,
           onPressed: () => e.cambiarConexion(true),
         ),
       ),
@@ -88,9 +85,9 @@ List<Widget> bloquePedidos(BuildContext context, {int? limite}) {
     return const [
       _Vacio(
         icono: Icons.inventory_2_outlined,
-        colorIcono: ColoresDomi.naranjaTinta,
-        fondoIcono: ColoresDomi.naranja50,
-        titulo: 'Sin pedidos por ahora',
+        colorIcono: ColoresDomi.marcaTinta,
+        fondoIcono: ColoresDomi.marca50,
+        titulo: 'Sin domicilios por ahora',
         texto: 'Te avisaremos con sonido en cuanto llegue uno.',
       ),
     ];
@@ -104,6 +101,8 @@ List<Widget> bloquePedidos(BuildContext context, {int? limite}) {
         nuevo: e.nuevoId == p.id,
         onAceptar: () => aceptarPedido(context, p),
         onRechazar: () => _confirmarRechazo(context, p),
+        onVerMapa: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => NavegacionScreen(pedido: p, haciaRecogida: true))),
       ),
   ];
 }
@@ -136,12 +135,19 @@ class _Encabezado extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = EstadoDomi.i;
     final n = e.sinLeer;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Container(
+      padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 4, 8, 48),
+      decoration: const BoxDecoration(
+        color: ColoresDomi.marca,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: Column(children: [
         Row(children: [
-          IconButton(tooltip: 'Abrir menú', icon: const Icon(Icons.menu, size: 26), onPressed: onMenu),
-          const MarcaHorizontal(tamano: 21),
+          IconButton(
+            tooltip: 'Abrir menú',
+            icon: const Icon(Icons.menu, size: 28, color: Colors.white),
+            onPressed: onMenu,
+          ),
           const Spacer(),
           IconButton(
             tooltip: n > 0 ? 'Notificaciones, $n sin leer' : 'Notificaciones',
@@ -150,20 +156,23 @@ class _Encabezado extends StatelessWidget {
               isLabelVisible: n > 0,
               label: Text('$n'),
               backgroundColor: ColoresDomi.rojo,
-              child: Icon(e.nuevoId != null ? Icons.notifications_active : Icons.notifications_none, size: 26),
+              child: Icon(e.nuevoId != null ? Icons.notifications_active : Icons.notifications_none,
+                  size: 28, color: Colors.white),
             ),
           ),
         ]),
         Padding(
-          padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
           child: Row(children: [
-            const AvatarDomi(tamano: 48),
-            const SizedBox(width: 12),
+            const AvatarDomi(tamano: 76, anillo: true),
+            const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text(DomiciliarioDemo.nombre,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-                const Text('Domiciliario · ${DomiciliarioDemo.id}', style: TextStyle(fontSize: 13, color: ColoresDomi.gris)),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+                Text(Marca.rolUsuario, style: TextStyle(fontSize: 14, color: Colors.white.withValues(alpha: 0.85))),
+                const SizedBox(height: 8),
+                _ChipEstado(activa: e.conectado, onTap: onMenu),
               ]),
             ),
           ]),
@@ -173,45 +182,122 @@ class _Encabezado extends StatelessWidget {
   }
 }
 
-/// Conectado / Desconectado con interruptor.
-class TarjetaDisponibilidad extends StatelessWidget {
-  const TarjetaDisponibilidad({super.key});
+/// "Disponible" / "Cuenta inactiva". Al tocarlo abre el menú, donde está el
+/// único botón para activar o desactivar la cuenta.
+class _ChipEstado extends StatelessWidget {
+  final bool activa;
+  final VoidCallback onTap;
+  const _ChipEstado({required this.activa, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: activa ? 'Disponible. Toca para cambiar el estado de tu cuenta' : 'Cuenta inactiva. Toca para activarla',
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 5, 8, 5),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              PuntoEstado(activo: activa),
+              Flexible(
+                child: Text(activa ? 'Disponible' : 'Cuenta inactiva',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700, color: activa ? ColoresDomi.marcaTinta : ColoresDomi.gris)),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.keyboard_arrow_down, size: 18, color: activa ? ColoresDomi.marcaTinta : ColoresDomi.gris),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ganancias de hoy y domicilios realizados hoy.
+class _Resumen extends StatelessWidget {
+  const _Resumen();
 
   @override
   Widget build(BuildContext context) {
     final e = EstadoDomi.i;
-    final on = e.conectado;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 350),
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: on ? ColoresDomi.verde50 : ColoresDomi.fondo2,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: on ? const Color(0xFFBFE3CB) : ColoresDomi.linea, width: 2),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(children: [
-        PuntoEstado(activo: on),
-        const SizedBox(width: 14),
+        Expanded(child: _Cifra(icono: Icons.payments_outlined, valor: pesos(e.gananciasHoy), texto: 'Ganancias hoy')),
+        const SizedBox(width: 12),
         Expanded(
-          child: Semantics(
-            liveRegion: true,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(on ? 'Conectado' : 'Desconectado',
-                  style: TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w700, color: on ? ColoresDomi.verdeTinta : ColoresDomi.tinta)),
-              Text(on ? 'Estás recibiendo pedidos nuevos' : 'No recibirás nuevas asignaciones',
-                  style: const TextStyle(fontSize: 13, color: ColoresDomi.tinta2)),
-            ]),
-          ),
-        ),
-        InterruptorDomi(valor: on, etiqueta: 'Disponibilidad: conectado', onChanged: e.cambiarConexion),
+            child: _Cifra(icono: Icons.assignment_turned_in_outlined, valor: '${e.realizadosHoy}', texto: 'Domicilios realizados')),
       ]),
     );
   }
 }
 
-/// Punto verde que late (conectado) o gris (desconectado).
+class _Cifra extends StatelessWidget {
+  final IconData icono;
+  final String valor;
+  final String texto;
+  const _Cifra({required this.icono, required this.valor, required this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Color(0x1F14161F), blurRadius: 14, offset: Offset(0, 4))],
+      ),
+      child: Column(children: [
+        Icon(icono, color: ColoresDomi.marca, size: 28),
+        const SizedBox(height: 6),
+        Text(valor,
+            style: const TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w800, color: ColoresDomi.marca600, fontFeatures: [FontFeature.tabularFigures()])),
+        const SizedBox(height: 2),
+        Text(texto, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: ColoresDomi.tinta2)),
+      ]),
+    );
+  }
+}
+
+class _TituloPedidos extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final e = EstadoDomi.i;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 10, 8),
+      child: Row(children: [
+        const Icon(Icons.campaign_outlined, color: ColoresDomi.marca, size: 24),
+        const SizedBox(width: 8),
+        const Flexible(
+          child: Text('Domicilios disponibles',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
+        ),
+        if (e.conectado && !e.cargando) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(color: ColoresDomi.marca, borderRadius: BorderRadius.circular(999)),
+            child: Text('${e.pedidos.length}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+          ),
+        ],
+        const Spacer(),
+        BotonRefrescar(),
+      ]),
+    );
+  }
+}
+
+/// Punto verde que late (cuenta activa) o gris (inactiva).
 class PuntoEstado extends StatefulWidget {
   final bool activo;
   const PuntoEstado({super.key, required this.activo});
@@ -246,86 +332,6 @@ class _PuntoEstadoState extends State<PuntoEstado> with SingleTickerProviderStat
           Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         ]),
       ),
-    );
-  }
-}
-
-class _TarjetaEfectivo extends StatelessWidget {
-  const _TarjetaEfectivo();
-
-  @override
-  Widget build(BuildContext context) {
-    final ef = EstadoDomi.i.efectivo;
-    const gris = Color(0xFFC3C7D1);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      decoration: BoxDecoration(color: ColoresDomi.tinta, borderRadius: BorderRadius.circular(20)),
-      child: Column(children: [
-        Row(children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.account_balance_wallet_outlined, color: ColoresDomi.naranja),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('DINERO DISPONIBLE',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: gris)),
-              Text(pesos(ef.disponible),
-                  style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      fontFeatures: [FontFeature.tabularFigures()])),
-            ]),
-          ),
-          BotonChico(texto: 'Actualizar', icono: Icons.edit_outlined, onPressed: () => abrirEfectivo(context)),
-        ]),
-        const SizedBox(height: 10),
-        Container(height: 1, color: Colors.white.withValues(alpha: 0.1)),
-        const SizedBox(height: 9),
-        Row(children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(children: [
-                const TextSpan(text: 'Registrado por ti '),
-                TextSpan(text: pesos(ef.registrado), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-              ]),
-              style: const TextStyle(fontSize: 13, color: gris),
-            ),
-          ),
-          const Icon(Icons.schedule, size: 14, color: gris),
-          const SizedBox(width: 5),
-          Text(momento(ef.actualizado), style: const TextStyle(fontSize: 13, color: gris)),
-        ]),
-      ]),
-    );
-  }
-}
-
-class _TituloPedidos extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final e = EstadoDomi.i;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 10, 8),
-      child: Row(children: [
-        const Text('Pedidos nuevos', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-        if (e.conectado && !e.cargando) ...[
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-            decoration: BoxDecoration(color: ColoresDomi.naranja, borderRadius: BorderRadius.circular(999)),
-            child: Text('${e.pedidos.length}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ColoresDomi.tinta)),
-          ),
-        ],
-        const Spacer(),
-        BotonRefrescar(),
-      ]),
     );
   }
 }
@@ -412,7 +418,7 @@ class _HojaEfectivo extends StatefulWidget {
 
 class _HojaEfectivoState extends State<_HojaEfectivo> {
   final _e = EstadoDomi.i;
-  late final _ctrl = TextEditingController(text: miles(_e.efectivo.registrado));
+  late final _ctrl = TextEditingController(text: miles(_e.efectivo.disponible.clamp(0, _e.efectivo.registrado)));
 
   @override
   void dispose() {
@@ -434,29 +440,28 @@ class _HojaEfectivoState extends State<_HojaEfectivo> {
 
   @override
   Widget build(BuildContext context) {
-    final pagos = _e.efectivo.pagosRecogidaHoy;
-    final disponible = (_valor ?? 0) - pagos;
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Actualizar efectivo', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
+          const Text('Actualizar saldo', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
           const SizedBox(height: 6),
-          const Text('Registra con cuánto dinero en efectivo cuentas para pagar en las recogidas.',
+          const Text('¿Cuánto efectivo tienes ahora para pagar en las recogidas?',
               style: TextStyle(fontSize: 15, color: ColoresDomi.gris)),
           const SizedBox(height: 18),
-          const Text('Valor registrado',
+          const Text('Efectivo actual',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ColoresDomi.tinta2)),
           const SizedBox(height: 8),
           CampoPesos(controller: _ctrl, onChanged: (_) => setState(() {}), autofocus: true),
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(color: ColoresDomi.fondo2, borderRadius: BorderRadius.circular(18)),
-            child: Column(children: [
-              _filaCalc('Pagos en recogidas hoy', '− ${pesos(pagos)}'),
-              const Divider(height: 1, color: ColoresDomi.linea),
-              _filaCalc('Dinero disponible', pesos(disponible), fuerte: true),
+            child: Row(children: [
+              const Expanded(
+                child: Text('Nuevo saldo disponible', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              Text(pesos(_valor), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ]),
           ),
           const SizedBox(height: 18),
@@ -471,15 +476,6 @@ class _HojaEfectivoState extends State<_HojaEfectivo> {
       ),
     );
   }
-
-  Widget _filaCalc(String a, String b, {bool fuerte = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(children: [
-          Text(a, style: TextStyle(fontSize: 14, color: fuerte ? ColoresDomi.tinta : ColoresDomi.gris, fontWeight: fuerte ? FontWeight.w700 : FontWeight.w400)),
-          const Spacer(),
-          Text(b, style: TextStyle(fontWeight: FontWeight.w700, fontSize: fuerte ? 17 : 14, color: ColoresDomi.tinta)),
-        ]),
-      );
 }
 
 /// Botón verde de confirmación (Guardar / Confirmar).

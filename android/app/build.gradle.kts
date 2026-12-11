@@ -50,7 +50,7 @@ android {
         create("conductor") {
             dimension = "app"
             applicationId = "co.centrallogisticagv.repartidor"
-            manifestPlaceholders["appName"] = "DOMISMIG"
+            manifestPlaceholders["appName"] = "Domismic"
         }
     }
 

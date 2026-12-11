@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Pin del isotipo. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M66,29 C59.9,29 55,33.9 55,40 C55,47 66,55 66,55 C66,55 77,47 77,40 C77,33.9 72.1,29 66,29 Z M66,35.8 A4.2,4.2 0,1 1,66 44.2 A4.2,4.2 0,1 1,66 35.8 Z" />
+
+    <!-- Caja, sillín y carrocería de la moto. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,47 H43 A2,2 0,0 1,45 49 V54 A2,2 0,0 1,43 56 H31 A2,2 0,0 1,29 54 V49 A2,2 0,0 1,31 47 Z M34,59 H47 C49.5,59 51,60.7 51,63 V64 H53.4 C56.8,64 59.2,62.5 61.1,59.8 L63.3,56.6 L68.2,57.4 L62,67.3 C60.4,69.8 57.6,71 54.5,71 H47.4 C46.1,66.7 42.8,64 37.7,64 H32 V61 C32,59.9 32.9,59 34,59 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4"
+        android:pathData="M56,54 H61 L70,67 M43,70 H48" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M38,63.5 A8,8 0,1 1,38 79.5 A8,8 0,1 1,38 63.5 Z M38,67.6 A3.9,3.9 0,1 1,38 75.4 A3.9,3.9 0,1 1,38 67.6 Z M70,63.5 A8,8 0,1 1,70 79.5 A8,8 0,1 1,70 63.5 Z M70,67.6 A3.9,3.9 0,1 1,70 75.4 A3.9,3.9 0,1 1,70 67.6 Z" />
+</vector>

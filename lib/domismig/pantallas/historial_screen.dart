@@ -8,33 +8,103 @@ import '../modelos.dart';
 import '../tema.dart';
 import '../widgets/comunes.dart';
 
-/// 11. Historial: pedidos entregados y cancelados agrupados por día.
-class HistorialScreen extends StatelessWidget {
+/// 11. Historial: filtros Todos / Completados / Cancelados y los pedidos
+/// agrupados por día.
+class HistorialScreen extends StatefulWidget {
   const HistorialScreen({super.key});
+
+  @override
+  State<HistorialScreen> createState() => _HistorialScreenState();
+}
+
+class _HistorialScreenState extends State<HistorialScreen> {
+  /// null = todos.
+  EstadoFinal? _filtro;
 
   @override
   Widget build(BuildContext context) {
     final e = EstadoDomi.i;
     return Scaffold(
       backgroundColor: ColoresDomi.fondo2,
-      appBar: barraDomi(context, 'Historial', volver: false),
+      appBar: barraDomi(context, 'Historial', alVolver: () => e.pestana.value = 0),
       body: ListenableBuilder(
         listenable: e,
         builder: (context, _) {
+          final lista = e.historial.where((h) => _filtro == null || h.estado == _filtro);
           final grupos = <String, List<PedidoHistorial>>{};
-          for (final h in e.historial) {
+          for (final h in lista) {
             grupos.putIfAbsent(grupoDia(h.fecha), () => []).add(h);
           }
-          if (grupos.isEmpty) {
-            return const Center(child: Text('Aún no tienes pedidos en tu historial.', style: TextStyle(color: ColoresDomi.gris)));
-          }
-          return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-            for (final g in grupos.entries) ...[
-              TituloGrupo(g.key),
-              for (final h in g.value) _TarjetaHistorial(h),
-            ],
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(children: [
+                for (final (f, t) in [(null, 'Todos'), (EstadoFinal.entregado, 'Completados'), (EstadoFinal.cancelado, 'Cancelados')])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: _Filtro(texto: t, activo: _filtro == f, onTap: () => setState(() => _filtro = f)),
+                    ),
+                  ),
+              ]),
+            ),
+            Expanded(
+              child: grupos.isEmpty
+                  ? Center(
+                      child: Text(
+                        _filtro == null ? 'Aún no tienes pedidos en tu historial.' : 'No hay pedidos en este filtro.',
+                        style: const TextStyle(color: ColoresDomi.gris),
+                      ),
+                    )
+                  : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+                      for (final g in grupos.entries) ...[
+                        TituloGrupo(g.key),
+                        for (final h in g.value) _TarjetaHistorial(h),
+                      ],
+                    ]),
+            ),
           ]);
         },
+      ),
+    );
+  }
+}
+
+class _Filtro extends StatelessWidget {
+  final String texto;
+  final bool activo;
+  final VoidCallback onTap;
+  const _Filtro({required this.texto, required this.activo, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: activo,
+      button: true,
+      child: Material(
+        color: activo ? ColoresDomi.marca : Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Container(
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: activo ? ColoresDomi.marca : ColoresDomi.linea),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(texto,
+                    style: TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700, color: activo ? Colors.white : ColoresDomi.tinta2)),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -57,44 +127,31 @@ class _TarjetaHistorial extends StatelessWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetalleScreen(h: h))),
           child: Padding(
             padding: const EdgeInsets.all(14),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: Row(children: [
               Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: ok ? ColoresDomi.verde50 : ColoresDomi.rojo50,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(ok ? Icons.check : Icons.close, color: ok ? ColoresDomi.verde : ColoresDomi.rojo),
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: ok ? ColoresDomi.marca : ColoresDomi.rojo, shape: BoxShape.circle),
+                child: Icon(ok ? Icons.check : Icons.close, color: Colors.white, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  // Wrap: en pantallas angostas la etiqueta baja de línea en vez de desbordarse.
-                  Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text('#${h.id}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-                    ok ? const ChipDomi.verde('Entregado') : const ChipDomi.rojo('Cancelado'),
-                  ]),
-                  const SizedBox(height: 6),
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.location_on_outlined, size: 16, color: ColoresDomi.gris),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(h.entregaDireccion,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, color: ColoresDomi.tinta2)),
-                    ),
-                  ]),
-                  const SizedBox(height: 4),
+                  Text(h.recogidaNombre,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
                   Text('${fecha(h.fecha)} · ${hora(h.fecha)}', style: const TextStyle(fontSize: 13, color: ColoresDomi.gris)),
+                  const SizedBox(height: 2),
+                  Text(h.domicilio != null ? pesos(h.domicilio) : 'Sin valor',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
                 ]),
               ),
               const SizedBox(width: 8),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(h.domicilio != null ? pesos(h.domicilio) : '—',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-                Text(h.domicilio != null ? 'Domicilio' : 'Sin valor', style: const TextStyle(fontSize: 12, color: ColoresDomi.gris)),
+                ok ? const ChipDomi.verde('Completado') : const ChipDomi.rojo('Cancelado'),
+                const SizedBox(height: 6),
+                Text('#${h.id}', style: const TextStyle(fontSize: 12, color: ColoresDomi.gris)),
               ]),
             ]),
           ),
@@ -128,7 +185,7 @@ class DetalleScreen extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ok ? 'Entregado' : 'Cancelado',
+                Text(ok ? 'Completado' : 'Cancelado',
                     style: TextStyle(
                         fontSize: 17, fontWeight: FontWeight.w700, color: ok ? ColoresDomi.verdeTinta : ColoresDomi.rojoTinta)),
                 Text(ok ? '${fecha(h.fecha)} a las ${hora(h.fecha)}' : (h.motivo ?? 'Cancelado por la central.'),
@@ -160,7 +217,16 @@ class DetalleScreen extends StatelessWidget {
           child: h.fotoRuta != null
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.file(File(h.fotoRuta!), height: 200, width: double.infinity, fit: BoxFit.cover),
+                  child: Image.file(
+                    File(h.fotoRuta!),
+                    height: 200,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Text(
+                      'La foto ya no está disponible en este dispositivo.',
+                      style: TextStyle(color: ColoresDomi.gris),
+                    ),
+                  ),
                 )
               : h.conFoto
                   ? const _FotoDemo()

@@ -14,7 +14,7 @@ List<LatLng> rutaDemo(LatLng a, LatLng b) {
 }
 
 /// Mapa real con la ubicación del domiciliario (punto azul), el destino
-/// (pin naranja = recogida, pin tinta = entrega) y la ruta en azul.
+/// (pin verde = recogida, pin rojo = entrega) y la ruta en azul.
 class MapaDomi extends StatefulWidget {
   final LatLng yo;
   final LatLng destino;
@@ -75,19 +75,29 @@ class MapaDomiState extends State<MapaDomi> {
             width: 40,
             height: 52,
             alignment: Alignment.topCenter,
-            child: _PinDestino(esRecogida: widget.esRecogida),
+            child: PinDestino(esRecogida: widget.esRecogida),
           ),
-          Marker(point: widget.yo, width: 56, height: 56, child: const _PuntoYo()),
+          Marker(point: widget.yo, width: 56, height: 56, child: const PuntoYo()),
         ]),
-        const SimpleAttributionWidget(source: Text('OpenStreetMap')),
+        const AtribucionMapa(),
       ],
     );
   }
 }
 
-class _PinDestino extends StatelessWidget {
+class AtribucionMapa extends StatelessWidget {
+  const AtribucionMapa({super.key});
+
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+        style: const TextStyle(fontSize: 10),
+        child: const SimpleAttributionWidget(source: Text('OpenStreetMap')),
+      );
+}
+
+class PinDestino extends StatelessWidget {
   final bool esRecogida;
-  const _PinDestino({required this.esRecogida});
+  const PinDestino({super.key, required this.esRecogida});
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +122,7 @@ class _PinPainter extends CustomPainter {
       ..cubicTo(36, 34, 24, 42, 20, 50)
       ..close();
     c.drawShadow(gota, Colors.black, 3, false);
-    c.drawPath(gota, Paint()..color = recogida ? ColoresDomi.naranja : ColoresDomi.tinta);
+    c.drawPath(gota, Paint()..color = recogida ? ColoresDomi.marca : ColoresDomi.rojo);
     c.drawPath(
       gota,
       Paint()
@@ -125,7 +135,7 @@ class _PinPainter extends CustomPainter {
     } else {
       c.drawRRect(
         RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(20, 21), width: 12, height: 12), const Radius.circular(3)),
-        Paint()..color = ColoresDomi.naranja,
+        Paint()..color = ColoresDomi.blanco,
       );
     }
   }
@@ -135,13 +145,13 @@ class _PinPainter extends CustomPainter {
 }
 
 /// Punto azul con halo que late (ubicación actual).
-class _PuntoYo extends StatefulWidget {
-  const _PuntoYo();
+class PuntoYo extends StatefulWidget {
+  const PuntoYo({super.key});
   @override
-  State<_PuntoYo> createState() => _PuntoYoState();
+  State<PuntoYo> createState() => _PuntoYoState();
 }
 
-class _PuntoYoState extends State<_PuntoYo> with SingleTickerProviderStateMixin {
+class _PuntoYoState extends State<PuntoYo> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
 
   @override

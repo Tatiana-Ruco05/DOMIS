@@ -43,26 +43,29 @@ class EntregadoScreen extends StatelessWidget {
                       ]),
                     ),
                     const SizedBox(height: 18),
-                    const Text('¡Entrega completada!',
-                        style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-                    const SizedBox(height: 10),
-                    Text.rich(
-                      TextSpan(children: [
-                        const TextSpan(text: 'El pedido '),
-                        TextSpan(text: '#${entrega.id}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        const TextSpan(text: ' quedó como '),
-                        const TextSpan(text: 'Entregado', style: TextStyle(fontWeight: FontWeight.w700)),
-                        const TextSpan(text: ' y pasó a tu historial.'),
-                      ]),
+                    const Text('Entregado',
+                        style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: ColoresDomi.tinta)),
+                    const SizedBox(height: 8),
+                    Text(
+                      entrega.domicilio != null ? 'Tus ganancias por este\nservicio son:' : 'El pedido #${entrega.id} pasó a tu historial.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 17, color: ColoresDomi.tinta2),
                     ),
-                    const SizedBox(height: 24),
+                    if (entrega.domicilio != null)
+                      Text(pesos(entrega.domicilio),
+                          style: const TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.w800,
+                              color: ColoresDomi.marca600,
+                              fontFeatures: [FontFeature.tabularFigures()])),
+                    const SizedBox(height: 8),
+                    const _MotoMonedas(),
+                    const SizedBox(height: 12),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                       decoration: BoxDecoration(color: ColoresDomi.fondo2, borderRadius: BorderRadius.circular(20)),
                       child: Column(children: [
-                        _fila('Valor del domicilio', pesos(entrega.domicilio), verde: entrega.domicilio != null),
+                        _fila('Pedido', '#${entrega.id}'),
                         const Divider(height: 1, color: ColoresDomi.linea),
                         _fila('Hora de entrega', hora(entrega.fecha)),
                         const Divider(height: 1, color: ColoresDomi.linea),
@@ -76,7 +79,7 @@ class EntregadoScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: Column(children: [
-                BotonDomi(texto: 'Volver al inicio', onPressed: () => salir(0)),
+                BotonDomi(texto: 'Aceptar', onPressed: () => salir(0)),
                 const SizedBox(height: 4),
                 TextButton(
                   onPressed: () => salir(1),
@@ -95,12 +98,47 @@ class EntregadoScreen extends StatelessWidget {
     );
   }
 
-  Widget _fila(String a, String b, {bool verde = false}) => Padding(
+  Widget _fila(String a, String b) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
           Text(a, style: const TextStyle(fontSize: 14, color: ColoresDomi.gris)),
-          const Spacer(),
-          Text(b, style: TextStyle(fontWeight: FontWeight.w700, color: verde ? ColoresDomi.verde : ColoresDomi.tinta)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(b,
+                textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
+          ),
         ]),
       );
+}
+
+/// Moto con monedas alrededor (ilustración de ganancias).
+class _MotoMonedas extends StatelessWidget {
+  const _MotoMonedas();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget moneda(double t) => Container(
+          width: t,
+          height: t,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF2B33D),
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFD99A1E), width: 2),
+          ),
+          child: Icon(Icons.attach_money, size: t * 0.6, color: Colors.white),
+        );
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 260,
+        height: 110,
+        child: Stack(alignment: Alignment.center, children: [
+          const Icon(Icons.delivery_dining, size: 104, color: ColoresDomi.marca),
+          Positioned(left: 8, bottom: 10, child: moneda(34)),
+          Positioned(left: 40, top: 6, child: moneda(22)),
+          Positioned(right: 10, bottom: 6, child: moneda(38)),
+          Positioned(right: 36, top: 0, child: moneda(26)),
+        ]),
+      ),
+    );
+  }
 }

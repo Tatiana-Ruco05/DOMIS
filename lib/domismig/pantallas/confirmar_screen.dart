@@ -56,6 +56,7 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
     final p = _e.activo;
     if (p == null) return const Scaffold();
     return PopScope(
+      canPop: !_confirmando,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && !_confirmando) _e.volverAEntrega();
       },
@@ -69,8 +70,8 @@ class _ConfirmarScreenState extends State<ConfirmarScreen> {
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: ColoresDomi.naranja, borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.flag_outlined, color: ColoresDomi.tinta),
+                decoration: BoxDecoration(color: ColoresDomi.marca, borderRadius: BorderRadius.circular(14)),
+                child: const Icon(Icons.flag_outlined, color: Colors.white),
               ),
               const SizedBox(width: 14),
               Expanded(

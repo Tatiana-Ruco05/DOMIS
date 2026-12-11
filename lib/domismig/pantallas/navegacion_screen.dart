@@ -135,7 +135,7 @@ class _NavegacionScreenState extends State<NavegacionScreen> {
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  pick ? const ChipDomi.naranja('Hacia la recogida') : const ChipDomi.tinta('Hacia la entrega'),
+                  pick ? const ChipDomi.marca('Hacia la recogida') : const ChipDomi.tinta('Hacia la entrega'),
                   const Spacer(),
                   Text('$min min',
                       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: ColoresDomi.azul)),

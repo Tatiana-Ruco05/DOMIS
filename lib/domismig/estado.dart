@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/notificacion_local.dart';
 import 'demo/datos_demo.dart';
+import 'demo/progreso_demo.dart';
 import 'modelos.dart';
 
 /// Etapas del pedido activo.
@@ -25,6 +27,8 @@ class EstadoDomi extends ChangeNotifier {
   List<Pedido> pedidos = DemoDatos.pedidosNuevos();
   List<PedidoHistorial> historial = DemoDatos.historial();
   List<Notificacion> notificaciones = DemoDatos.notificaciones();
+  List<Movimiento> movimientos = DemoDatos.movimientos();
+  List<MensajeChat> chat = DemoDatos.chat();
   Preferencias prefs = Preferencias();
 
   Pedido? activo;
@@ -32,10 +36,14 @@ class EstadoDomi extends ChangeNotifier {
   DateTime? aceptadoEn;
   DateTime? recogidoEn;
 
+  static const _claveProgreso = 'domismic.progreso_demo.v1';
+  SharedPreferences? _preferenciasDemo;
+  Future<void> _guardado = Future<void>.value();
+
   /// Pedido recién llegado (se resalta en la lista unos segundos).
   String? nuevoId;
 
-  /// Pestaña de la barra inferior: 0 Inicio, 1 Historial, 2 Perfil.
+  /// Pestaña de la barra inferior: 0 Inicio, 1 Historial, 2 Mapa, 3 Perfil.
   final ValueNotifier<int> pestana = ValueNotifier(0);
 
   /// Aviso emergente de pedido nuevo (null = oculto).
@@ -53,7 +61,67 @@ class EstadoDomi extends ChangeNotifier {
 
   int get sinLeer => notificaciones.where((n) => !n.leida).length;
 
+  List<PedidoHistorial> get _entregadosHoy {
+    final h = DateTime.now();
+    return historial
+        .where((x) =>
+            x.estado == EstadoFinal.entregado && x.fecha.year == h.year && x.fecha.month == h.month && x.fecha.day == h.day)
+        .toList();
+  }
+
+  /// Suma de los domicilios entregados hoy.
+  int get gananciasHoy => _entregadosHoy.fold(0, (s, x) => s + (x.domicilio ?? 0));
+
+  /// Domicilios entregados hoy.
+  int get realizadosHoy => _entregadosHoy.length;
+
   // ── Sesión ──────────────────────────────────────────────────────────────
+
+  Future<void> restaurarDemo() async {
+    if (!kModoDemo) return;
+    await _guardado;
+    try {
+      final preferencias = await SharedPreferences.getInstance();
+      _preferenciasDemo = preferencias;
+      final registro = preferencias.getString(_claveProgreso);
+      if (registro == null) return;
+      final progreso = ProgresoDemo.decodificar(registro);
+      final etapaGuardada = progreso.etapa;
+      final etapaRestaurada = etapaGuardada == null ? null : Etapa.values.byName(etapaGuardada);
+
+      activo = progreso.activo;
+      etapa = etapaRestaurada == Etapa.aceptado ? Etapa.recogida : etapaRestaurada;
+      aceptadoEn = progreso.aceptadoEn;
+      recogidoEn = progreso.recogidoEn;
+      efectivo = progreso.efectivo;
+      historial = progreso.historial;
+      movimientos = progreso.movimientos;
+      final cerrados = historial.map((pedido) => pedido.id).toSet();
+      pedidos.removeWhere((pedido) => pedido.id == activo?.id || cerrados.contains(pedido.id));
+      notifyListeners();
+    } catch (error) {
+      debugPrint('No se pudo restaurar el progreso de la demo: $error');
+    }
+  }
+
+  void _guardarProgresoDemo() {
+    final preferencias = _preferenciasDemo;
+    if (preferencias == null) return;
+    final registro = ProgresoDemo(
+      activo: activo,
+      etapa: etapa?.name,
+      aceptadoEn: aceptadoEn,
+      recogidoEn: recogidoEn,
+      efectivo: efectivo,
+      historial: historial,
+      movimientos: movimientos,
+    ).codificar();
+    _guardado = _guardado.then<void>((_) async {
+      if (!await preferencias.setString(_claveProgreso, registro)) {
+        debugPrint('No se pudo guardar el progreso de la demo.');
+      }
+    }).onError((error, _) => debugPrint('No se pudo guardar el progreso de la demo: $error'));
+  }
 
   /// Al entrar: en la demo llega un pedido nuevo a los 8 s para mostrar el aviso.
   void alIniciarSesion() {
@@ -67,6 +135,7 @@ class EstadoDomi extends ChangeNotifier {
       t.cancel();
     }
     _timers.clear();
+    _preferenciasDemo = null;
     final p = prefs;
     conectado = true;
     cargando = false;
@@ -74,22 +143,28 @@ class EstadoDomi extends ChangeNotifier {
     pedidos = DemoDatos.pedidosNuevos();
     historial = DemoDatos.historial();
     notificaciones = DemoDatos.notificaciones();
+    movimientos = DemoDatos.movimientos();
+    chat = DemoDatos.chat();
     prefs = p;
     activo = null;
     etapa = null;
+    aceptadoEn = null;
+    recogidoEn = null;
     nuevoId = null;
     entrante.value = null;
     pestana.value = 0;
     notifyListeners();
   }
 
-  // ── Disponibilidad (PUT /domiciliario/disponibilidad) ───────────────────
+  // ── Cuenta activa / inactiva (PUT /domiciliario/disponibilidad) ─────────
+  // "Activar cuenta" = conectado: recibe pedidos. "Desactivar cuenta" =
+  // desconectado: no recibe nuevas asignaciones.
 
   void cambiarConexion(bool valor) {
     conectado = valor;
     if (!valor) entrante.value = null;
     notifyListeners();
-    _avisos.add(valor ? 'Conectado: ya puedes recibir pedidos' : 'Desconectado: no recibirás nuevas asignaciones');
+    _avisos.add(valor ? 'Cuenta activada: ya puedes recibir pedidos' : 'Cuenta desactivada: no recibirás nuevas asignaciones');
   }
 
   // ── Pedidos nuevos (GET /domiciliario/pedidos/nuevos) ───────────────────
@@ -107,7 +182,11 @@ class EstadoDomi extends ChangeNotifier {
   /// Evento `pedido:asignado` (push / socket). Regla: desconectado no recibe.
   void llegaPedido() {
     if (!conectado) return;
-    final p = DemoDatos.pedidoEntrante();
+    final usados = {activo?.id, ...historial.map((pedido) => pedido.id), ...pedidos.map((pedido) => pedido.id)};
+    var p = DemoDatos.pedidoEntrante();
+    while (usados.contains(p.id)) {
+      p = DemoDatos.pedidoEntrante();
+    }
     pedidos.insert(0, p);
     nuevoId = p.id;
     _agregarNotif(TipoNotif.nuevo, 'Nuevo pedido asignado', '#${p.id} · Recoge en ${p.recogida.nombre}');
@@ -138,11 +217,14 @@ class EstadoDomi extends ChangeNotifier {
   /// Devuelve un mensaje de error o null si se aceptó.
   String? aceptar(Pedido p) {
     if (activo != null) return 'Ya tienes un pedido activo. Termínalo antes de aceptar otro.';
+    if (!conectado || !pedidos.any((pedido) => pedido.id == p.id)) return 'Este pedido ya no está disponible.';
     pedidos.removeWhere((x) => x.id == p.id);
     activo = p;
     etapa = Etapa.aceptado;
     aceptadoEn = DateTime.now();
+    recogidoEn = null;
     entrante.value = null;
+    _guardarProgresoDemo();
     notifyListeners();
     return null;
   }
@@ -159,16 +241,30 @@ class EstadoDomi extends ChangeNotifier {
 
   /// "Continuar" en la pantalla de pedido aceptado.
   void irARecogida() {
+    if (etapa != Etapa.aceptado) return;
     etapa = Etapa.recogida;
+    _guardarProgresoDemo();
     notifyListeners();
   }
 
   /// POST /pedidos/:id/recogido. Regla: solo desde la recogida.
   void confirmarRecogida() {
     if (activo == null || etapa != Etapa.recogida) return;
-    efectivo.pagosRecogidaHoy += activo!.pagoRecogida;
+    efectivo.pagosDesdeRegistro += activo!.pagoRecogida;
     recogidoEn = DateTime.now();
+    if (activo!.pagoRecogida > 0) {
+      movimientos.insert(
+        0,
+        Movimiento(
+          tipo: TipoMovimiento.pago,
+          concepto: 'Pago en la recogida #${activo!.id}',
+          fecha: recogidoEn!,
+          valor: activo!.pagoRecogida,
+        ),
+      );
+    }
     etapa = Etapa.entrega;
+    _guardarProgresoDemo();
     notifyListeners();
   }
 
@@ -186,6 +282,7 @@ class EstadoDomi extends ChangeNotifier {
       d.origen = OrigenValor.central;
     }
     d.valor = valor;
+    _guardarProgresoDemo();
     notifyListeners();
     return null;
   }
@@ -194,12 +291,15 @@ class EstadoDomi extends ChangeNotifier {
   void llegue() {
     if (etapa != Etapa.entrega) return;
     etapa = Etapa.llegada;
+    _guardarProgresoDemo();
     notifyListeners();
   }
 
   /// Volver de "Confirmar entrega" a la etapa de entrega.
   void volverAEntrega() {
-    if (etapa == Etapa.llegada) etapa = Etapa.entrega;
+    if (etapa != Etapa.llegada) return;
+    etapa = Etapa.entrega;
+    _guardarProgresoDemo();
     notifyListeners();
   }
 
@@ -227,10 +327,67 @@ class EstadoDomi extends ChangeNotifier {
       ],
     );
     historial.insert(0, h);
+    if (p.domicilio.valor != null) {
+      movimientos.insert(
+        0,
+        Movimiento(tipo: TipoMovimiento.ingreso, concepto: 'Ingreso por domicilio #${p.id}', fecha: ahora, valor: p.domicilio.valor!),
+      );
+    }
     activo = null;
     etapa = null;
+    aceptadoEn = null;
+    recogidoEn = null;
+    _guardarProgresoDemo();
     notifyListeners();
     return h;
+  }
+
+  /// POST /pedidos/:id/cancelar. Regla: solo antes de recoger (en camino a
+  /// la recogida). El pedido vuelve a la central y queda en el historial.
+  String? cancelarServicio(String motivo) {
+    final p = activo;
+    if (p == null) return 'No hay pedido activo';
+    if (etapa != Etapa.recogida && etapa != Etapa.aceptado) {
+      return 'Ya recogiste el pedido: comunícate con la central para cancelarlo.';
+    }
+    final ahora = DateTime.now();
+    historial.insert(
+      0,
+      PedidoHistorial(
+        id: p.id,
+        estado: EstadoFinal.cancelado,
+        fecha: ahora,
+        recogidaNombre: p.recogida.nombre,
+        recogidaDireccion: p.recogida.direccion,
+        entregaNombre: p.entrega.nombre,
+        entregaDireccion: p.entrega.direccion,
+        pagoRecogida: 0,
+        motivo: 'Cancelado por ti: $motivo',
+        linea: [EventoLinea('Aceptado', aceptadoEn ?? ahora), EventoLinea('Cancelado', ahora)],
+      ),
+    );
+    activo = null;
+    etapa = null;
+    aceptadoEn = null;
+    recogidoEn = null;
+    _guardarProgresoDemo();
+    notifyListeners();
+    _avisos.add('Servicio #${p.id} cancelado. La central fue avisada.');
+    return null;
+  }
+
+  // ── Chat con la central (POST /domiciliario/chat) ───────────────────────
+
+  void enviarMensaje(String texto) {
+    final t = texto.trim();
+    if (t.isEmpty) return;
+    chat.add(MensajeChat(texto: t, en: DateTime.now(), mio: true));
+    notifyListeners();
+    // DEMO: respuesta automática de prueba.
+    _despues('chat', const Duration(milliseconds: 1500), () {
+      chat.add(MensajeChat(texto: DemoDatos.respuestaChat, en: DateTime.now(), mio: false));
+      notifyListeners();
+    });
   }
 
   // ── Efectivo (PUT /domiciliario/efectivo) ───────────────────────────────
@@ -238,7 +395,9 @@ class EstadoDomi extends ChangeNotifier {
   void actualizarEfectivo(int registrado) {
     efectivo
       ..registrado = registrado
+      ..pagosDesdeRegistro = 0
       ..actualizado = DateTime.now();
+    _guardarProgresoDemo();
     notifyListeners();
     _avisos.add('Efectivo actualizado');
   }

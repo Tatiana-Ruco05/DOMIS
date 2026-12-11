@@ -132,12 +132,11 @@ class Notificacion {
 
 class Efectivo {
   int registrado;
-  int pagosRecogidaHoy;
+  int pagosDesdeRegistro;
   DateTime actualizado;
-  Efectivo({required this.registrado, required this.pagosRecogidaHoy, required this.actualizado});
+  Efectivo({required this.registrado, required this.actualizado, this.pagosDesdeRegistro = 0});
 
-  /// Supuesto pendiente de confirmar: disponible = registrado − pagos en recogidas.
-  int get disponible => registrado - pagosRecogidaHoy;
+  int get disponible => registrado - pagosDesdeRegistro;
 }
 
 enum MapaPreferido { google, waze }
@@ -148,11 +147,52 @@ class Preferencias {
   bool alertas;
   bool sonido;
   MapaPreferido mapa;
+  bool modoOscuro;
   Preferencias({
     this.nuevos = true,
     this.cambios = true,
     this.alertas = true,
     this.sonido = true,
     this.mapa = MapaPreferido.google,
+    this.modoOscuro = false,
   });
+
+  /// Interruptor general de Ajustes: encendido si hay algún aviso activo.
+  bool get notificaciones => nuevos || cambios || alertas || sonido;
+  set notificaciones(bool v) {
+    nuevos = v;
+    cambios = v;
+    alertas = v;
+    sonido = v;
+  }
+}
+
+/// Movimiento de la billetera: ingreso (domicilio) o salida (pago).
+enum TipoMovimiento { ingreso, pago }
+
+class Movimiento {
+  final TipoMovimiento tipo;
+  final String concepto;
+  final DateTime fecha;
+  final int valor;
+
+  /// true si la central aún no lo ha liquidado.
+  final bool pendiente;
+  const Movimiento({
+    required this.tipo,
+    required this.concepto,
+    required this.fecha,
+    required this.valor,
+    this.pendiente = false,
+  });
+}
+
+/// Mensaje del chat con la central.
+class MensajeChat {
+  final String texto;
+  final DateTime en;
+
+  /// true: lo escribió el domiciliario; false: la central.
+  final bool mio;
+  const MensajeChat({required this.texto, required this.en, required this.mio});
 }

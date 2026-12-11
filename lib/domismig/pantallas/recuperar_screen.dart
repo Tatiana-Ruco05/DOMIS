@@ -76,7 +76,7 @@ class _RecuperarDomiScreenState extends State<RecuperarDomiScreen> {
       key: const ValueKey('form'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const IconoGrande(icono: Icons.lock_outline, color: ColoresDomi.naranja, fondo: ColoresDomi.naranja50),
+        const IconoGrande(icono: Icons.lock_outline, color: ColoresDomi.marca, fondo: ColoresDomi.marca50),
         const SizedBox(height: 20),
         const Text('Recupera tu contraseña',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),

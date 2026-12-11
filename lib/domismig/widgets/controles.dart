@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tema.dart';
 
-/// Botón principal (naranja, 56 px de alto, esquinas de 16).
+/// Botón principal (verde de marca, 56 px de alto, esquinas de 16).
 class BotonDomi extends StatelessWidget {
   final String texto;
   final VoidCallback? onPressed;
@@ -10,7 +10,7 @@ class BotonDomi extends StatelessWidget {
   final String? textoCargando;
   final IconData? icono;
 
-  /// Variantes de color: naranja (por defecto), verde (confirmar) o tinta.
+  /// Variantes de color: verde de marca (por defecto), verde (confirmar) o tinta.
   final Color fondo;
   final Color colorTexto;
 
@@ -21,8 +21,8 @@ class BotonDomi extends StatelessWidget {
     this.cargando = false,
     this.textoCargando,
     this.icono,
-    this.fondo = ColoresDomi.naranja,
-    this.colorTexto = ColoresDomi.tinta,
+    this.fondo = ColoresDomi.marca,
+    this.colorTexto = ColoresDomi.blanco,
   });
 
   @override
@@ -52,14 +52,16 @@ class BotonDomi extends StatelessWidget {
             Icon(icono, size: 22),
             const SizedBox(width: 8),
           ],
-          Text(cargando ? (textoCargando ?? texto) : texto),
+          Flexible(
+            child: Text(cargando ? (textoCargando ?? texto) : texto, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ]),
       ),
     );
   }
 }
 
-/// Enlace de texto azul (mínimo 44 px de alto para tocarlo con facilidad).
+/// Enlace de texto verde (mínimo 44 px de alto para tocarlo con facilidad).
 class EnlaceDomi extends StatelessWidget {
   final String texto;
   final VoidCallback onPressed;
@@ -70,7 +72,7 @@ class EnlaceDomi extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: ColoresDomi.azul,
+        foregroundColor: ColoresDomi.marca600,
         minimumSize: const Size(double.infinity, 44),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
@@ -80,7 +82,7 @@ class EnlaceDomi extends StatelessWidget {
 }
 
 /// Campo con etiqueta arriba, ícono a la izquierda y borde que se pinta de
-/// naranja al enfocarlo (como `.field` del prototipo).
+/// verde al enfocarlo. Con [conEtiqueta] en false la etiqueta va dentro del campo.
 class CampoDomi extends StatelessWidget {
   final String etiqueta;
   final IconData icono;
@@ -93,6 +95,7 @@ class CampoDomi extends StatelessWidget {
   final TextInputAction? accion;
   final ValueChanged<String>? onSubmitted;
   final String? error;
+  final bool conEtiqueta;
 
   const CampoDomi({
     super.key,
@@ -107,6 +110,7 @@ class CampoDomi extends StatelessWidget {
     this.accion,
     this.onSubmitted,
     this.error,
+    this.conEtiqueta = true,
   });
 
   @override
@@ -116,9 +120,11 @@ class CampoDomi extends StatelessWidget {
           borderSide: BorderSide(color: c, width: 2),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(etiqueta,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ColoresDomi.tinta2)),
-      const SizedBox(height: 8),
+      if (conEtiqueta) ...[
+        Text(etiqueta,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ColoresDomi.tinta2)),
+        const SizedBox(height: 8),
+      ],
       TextField(
         controller: controller,
         obscureText: oculto,
@@ -128,7 +134,7 @@ class CampoDomi extends StatelessWidget {
         onSubmitted: onSubmitted,
         style: const TextStyle(fontSize: 16, color: ColoresDomi.tinta),
         decoration: InputDecoration(
-          hintText: hint,
+          hintText: hint ?? (conEtiqueta ? null : etiqueta),
           hintStyle: const TextStyle(color: ColoresDomi.gris),
           errorText: error,
           prefixIcon: Padding(
@@ -141,7 +147,7 @@ class CampoDomi extends StatelessWidget {
           filled: true,
           fillColor: ColoresDomi.blanco,
           enabledBorder: borde(ColoresDomi.linea),
-          focusedBorder: borde(ColoresDomi.naranja),
+          focusedBorder: borde(ColoresDomi.marca),
           errorBorder: borde(ColoresDomi.rojo),
           focusedErrorBorder: borde(ColoresDomi.rojo),
         ),

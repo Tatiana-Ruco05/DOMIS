@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../demo/datos_demo.dart';
 import '../formato.dart';
+import '../marca.dart';
 import '../modelos.dart';
 import '../tema.dart';
 
@@ -74,8 +75,8 @@ class BotonChico extends StatelessWidget {
     required this.texto,
     this.icono,
     required this.onPressed,
-    this.fondo = ColoresDomi.naranja,
-    this.color = ColoresDomi.tinta,
+    this.fondo = ColoresDomi.marca,
+    this.color = ColoresDomi.blanco,
   });
 
   @override
@@ -156,9 +157,9 @@ class ChipDomi extends StatelessWidget {
   final IconData? icono;
   const ChipDomi(this.texto, {super.key, required this.fondo, required this.color, this.icono});
 
-  const ChipDomi.naranja(this.texto, {super.key, this.icono})
-      : fondo = ColoresDomi.naranja50,
-        color = ColoresDomi.naranjaTinta;
+  const ChipDomi.marca(this.texto, {super.key, this.icono})
+      : fondo = ColoresDomi.marca50,
+        color = ColoresDomi.marcaTinta;
   const ChipDomi.verde(this.texto, {super.key, this.icono})
       : fondo = ColoresDomi.verde50,
         color = ColoresDomi.verdeTinta;
@@ -182,7 +183,12 @@ class ChipDomi extends StatelessWidget {
       decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(999)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (icono != null) ...[Icon(icono, size: 13, color: color), const SizedBox(width: 4)],
-        Text(texto, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        Flexible(
+          child: Text(texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        ),
       ]),
     );
   }
@@ -206,13 +212,15 @@ class AvatarDomi extends StatelessWidget {
       label: 'Foto de ${DomiciliarioDemo.nombre}',
       image: true,
       child: Container(
-        padding: anillo ? const EdgeInsets.all(3) : EdgeInsets.zero,
-        decoration: anillo ? const BoxDecoration(color: ColoresDomi.naranja, shape: BoxShape.circle) : null,
-        child: Container(
-          padding: anillo ? const EdgeInsets.all(2) : EdgeInsets.zero,
-          decoration: anillo ? const BoxDecoration(color: Colors.white, shape: BoxShape.circle) : null,
-          child: interior,
-        ),
+        padding: anillo ? const EdgeInsets.all(4) : EdgeInsets.zero,
+        decoration: anillo
+            ? const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Color(0x2414161F), blurRadius: 10, offset: Offset(0, 3))],
+              )
+            : null,
+        child: interior,
       ),
     );
   }
@@ -222,7 +230,7 @@ class _IlustracionAvatar extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     c.scale(s.width / 64);
-    c.drawRect(const Rect.fromLTWH(0, 0, 64, 64), Paint()..color = ColoresDomi.naranja100);
+    c.drawRect(const Rect.fromLTWH(0, 0, 64, 64), Paint()..color = ColoresDomi.marca100);
     final cuerpo = Path()
       ..moveTo(10, 64)
       ..cubicTo(10, 51.5, 19.8, 44, 32, 44)
@@ -246,13 +254,13 @@ class _IlustracionAvatar extends CustomPainter {
       ..cubicTo(39.3, 26.2, 36.4, 24, 32, 24)
       ..cubicTo(27.6, 24, 24.7, 26.2, 23.6, 30)
       ..close();
-    c.drawPath(casco, Paint()..color = ColoresDomi.naranja);
+    c.drawPath(casco, Paint()..color = ColoresDomi.marca);
     final trazo = Paint()
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    c.drawLine(const Offset(19, 30), const Offset(46.5, 30), trazo..color = ColoresDomi.naranja600);
-    c.drawLine(const Offset(44, 51), const Offset(48, 45), trazo..color = ColoresDomi.naranja);
+    c.drawLine(const Offset(19, 30), const Offset(46.5, 30), trazo..color = ColoresDomi.marca600);
+    c.drawLine(const Offset(44, 51), const Offset(48, 45), trazo..color = ColoresDomi.marca);
   }
 
   @override
@@ -269,17 +277,17 @@ class ChipRol extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: oscuro ? Colors.white.withValues(alpha: 0.1) : ColoresDomi.naranja50,
+        color: oscuro ? Colors.white.withValues(alpha: 0.1) : ColoresDomi.marca50,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.two_wheeler, size: 16, color: oscuro ? ColoresDomi.naranja : ColoresDomi.naranjaTinta),
+        Icon(Icons.two_wheeler, size: 16, color: oscuro ? ColoresDomi.marca : ColoresDomi.marcaTinta),
         const SizedBox(width: 6),
-        Text('Domiciliario',
+        Text(Marca.rolUsuario,
             style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: oscuro ? ColoresDomi.blanco : ColoresDomi.naranjaTinta)),
+                color: oscuro ? ColoresDomi.blanco : ColoresDomi.marcaTinta)),
       ]),
     );
   }
@@ -287,19 +295,28 @@ class ChipRol extends StatelessWidget {
 
 // ─── Encabezados y textos ──────────────────────────────────────────────────
 
-/// Barra superior simple con título y botón volver opcional.
-PreferredSizeWidget barraDomi(BuildContext context, String titulo, {bool volver = true, List<Widget>? acciones}) {
+/// Barra superior verde con título centrado y flecha para volver.
+/// [alVolver] reemplaza la acción de la flecha (en las pestañas vuelve a Inicio).
+PreferredSizeWidget barraDomi(
+  BuildContext context,
+  String titulo, {
+  bool volver = true,
+  VoidCallback? alVolver,
+  List<Widget>? acciones,
+}) {
   return AppBar(
     automaticallyImplyLeading: false,
+    backgroundColor: ColoresDomi.marca,
+    foregroundColor: Colors.white,
+    centerTitle: true,
     leading: volver
         ? IconButton(
             tooltip: 'Volver',
-            icon: const Icon(Icons.chevron_left, size: 30),
-            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back, size: 26),
+            onPressed: alVolver ?? () => Navigator.of(context).maybePop(),
           )
         : null,
-    titleSpacing: volver ? 0 : 20,
-    title: Text(titulo, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
+    title: Text(titulo, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white)),
     actions: acciones,
   );
 }
@@ -346,7 +363,7 @@ class _Punto extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
-              border: Border.all(color: ColoresDomi.naranja, width: 4.5),
+              border: Border.all(color: ColoresDomi.marca, width: 4.5),
             ),
           )
         : Container(
@@ -432,75 +449,147 @@ class _LineaPunteada extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Tarjeta de pedido nuevo con Aceptar / Rechazar.
+/// Tarjeta de pedido disponible: negocio, cliente, valor, distancia,
+/// "Ver mapa" y "Aceptar". La X de arriba rechaza el pedido.
 class TarjetaPedido extends StatelessWidget {
   final Pedido pedido;
   final bool nuevo;
   final VoidCallback onAceptar;
   final VoidCallback onRechazar;
+  final VoidCallback onVerMapa;
   const TarjetaPedido({
     super.key,
     required this.pedido,
     required this.nuevo,
     required this.onAceptar,
     required this.onRechazar,
+    required this.onVerMapa,
   });
 
   @override
   Widget build(BuildContext context) {
+    final p = pedido;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: nuevo ? ColoresDomi.naranja : ColoresDomi.linea, width: nuevo ? 2 : 1.5),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: nuevo ? ColoresDomi.marca : ColoresDomi.linea, width: nuevo ? 2 : 1),
         boxShadow: [
-          if (nuevo) const BoxShadow(color: ColoresDomi.naranja50, spreadRadius: 5),
-          const BoxShadow(color: Color(0x0A14161F), blurRadius: 2, offset: Offset(0, 1)),
+          if (nuevo) const BoxShadow(color: ColoresDomi.marca50, spreadRadius: 5),
+          const BoxShadow(color: Color(0x1414161F), blurRadius: 10, offset: Offset(0, 3)),
         ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text('#${pedido.id}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
-          if (nuevo) ...[
-            const SizedBox(width: 8),
-            const ChipDomi('Nuevo', fondo: ColoresDomi.naranja, color: ColoresDomi.tinta),
-          ],
-          const Spacer(),
-          Text(haceCuanto(pedido.asignadoEn), style: const TextStyle(fontSize: 13, color: ColoresDomi.gris)),
-        ]),
-        const SizedBox(height: 14),
-        ParadasRuta.dePedido(pedido),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(
-            flex: 100,
-            child: BotonContorno.rojo(texto: 'Rechazar', icono: Icons.close, onPressed: onRechazar, alto: 52),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: ColoresDomi.marca50, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.storefront, color: ColoresDomi.marca, size: 22),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
-            flex: 135,
-            child: SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: onAceptar,
-                icon: const Icon(Icons.check, size: 20),
-                label: const Text('Aceptar'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: ColoresDomi.verde,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(p.recogida.nombre,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ColoresDomi.tinta)),
+                if (nuevo) const ChipDomi('Nuevo', fondo: ColoresDomi.marca, color: ColoresDomi.blanco),
+              ]),
+              const SizedBox(height: 3),
+              _linea(Icons.location_on_outlined, p.recogida.direccion),
+              const SizedBox(height: 6),
+              _linea(Icons.south, 'Cliente: ${p.entrega.nombre}', fuerte: true),
+              Padding(
+                padding: const EdgeInsets.only(left: 20),
+                child: Text(p.entrega.direccion, style: const TextStyle(fontSize: 13, color: ColoresDomi.tinta2)),
+              ),
+            ]),
+          ),
+          IconButton(
+            tooltip: 'Rechazar pedido #${p.id}',
+            visualDensity: VisualDensity.compact,
+            onPressed: onRechazar,
+            icon: const Icon(Icons.close, size: 20, color: ColoresDomi.gris),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Row(children: [
+            const Icon(Icons.location_on, size: 16, color: ColoresDomi.marca),
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text('${p.ruta.recogidaKm.toStringAsFixed(1).replaceAll('.', ',')} km a la recogida',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ColoresDomi.tinta2)),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: TarjetaDinero.pago(p.pagoRecogida, compacta: true)),
+              const SizedBox(width: 8),
+              Expanded(child: TarjetaDinero.domicilio(p.domicilio, compacta: true)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Row(children: [
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: OutlinedButton(
+                  onPressed: onVerMapa,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ColoresDomi.marca600,
+                    side: const BorderSide(color: ColoresDomi.marca, width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  child: const Text('Ver mapa'),
                 ),
               ),
             ),
-          ),
-        ]),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: FilledButton(
+                  onPressed: onAceptar,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: ColoresDomi.marca,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  child: const Text('Aceptar'),
+                ),
+              ),
+            ),
+          ]),
+        ),
       ]),
     );
   }
+
+  Widget _linea(IconData i, String t, {bool fuerte = false}) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.only(top: 1), child: Icon(i, size: 15, color: ColoresDomi.gris)),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: fuerte ? FontWeight.w600 : FontWeight.w400,
+                  color: fuerte ? ColoresDomi.tinta : ColoresDomi.tinta2)),
+        ),
+      ]);
 }
 
 /// Tarjeta "cargando" mientras se actualizan los pedidos.
@@ -582,8 +671,8 @@ class BarraEtapas extends StatelessWidget {
     return Semantics(
       label: enRecogida ? 'Progreso: etapa 1 de 2, recogida' : 'Progreso: etapa 2 de 2, entrega',
       child: Row(children: [
-        _seg(enRecogida ? ColoresDomi.naranja : ColoresDomi.verde,
-            enRecogida ? _texto('1 · Recogida', ColoresDomi.naranjaTinta) : _texto('Recogido', ColoresDomi.verdeTinta, Icons.check)),
+        _seg(enRecogida ? ColoresDomi.marca : ColoresDomi.verde,
+            enRecogida ? _texto('1 · Recogida', ColoresDomi.marcaTinta) : _texto('Recogido', ColoresDomi.verdeTinta, Icons.check)),
         const SizedBox(width: 6),
         _seg(enRecogida ? ColoresDomi.linea : ColoresDomi.tinta,
             enRecogida ? _texto('2 · Entrega', const Color(0xFF8A90A0), Icons.lock_outline) : _texto('2 · Entrega', ColoresDomi.tinta)),
@@ -623,11 +712,11 @@ class TarjetaContacto extends StatelessWidget {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: recogida ? ColoresDomi.naranja100 : ColoresDomi.tinta,
+            color: recogida ? ColoresDomi.marca100 : ColoresDomi.tinta,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(recogida ? Icons.storefront_outlined : Icons.person_outline,
-              color: recogida ? ColoresDomi.naranjaTinta : Colors.white),
+              color: recogida ? ColoresDomi.marcaTinta : Colors.white),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -637,7 +726,7 @@ class TarjetaContacto extends StatelessWidget {
             Row(children: [
               const Icon(Icons.phone_outlined, size: 14, color: ColoresDomi.tinta2),
               const SizedBox(width: 5),
-              Text(telefono, style: const TextStyle(fontSize: 14, color: ColoresDomi.tinta2)),
+              Flexible(child: Text(telefono, style: const TextStyle(fontSize: 14, color: ColoresDomi.tinta2))),
             ]),
           ]),
         ),
@@ -689,36 +778,46 @@ class FilaDireccion extends StatelessWidget {
   }
 }
 
-/// Tarjeta de dinero: naranja (pagas en la recogida) o verde (domicilio).
+/// Tarjeta de dinero: azul (pagas en la recogida) o verde (domicilio).
 class TarjetaDinero extends StatelessWidget {
   final bool esPago;
   final String monto;
   final String nota;
   final bool vacio;
-  const TarjetaDinero({super.key, required this.esPago, required this.monto, required this.nota, this.vacio = false});
+  final bool compacta;
+  const TarjetaDinero({
+    super.key,
+    required this.esPago,
+    required this.monto,
+    required this.nota,
+    this.vacio = false,
+    this.compacta = false,
+  });
 
-  factory TarjetaDinero.pago(int v) => TarjetaDinero(
+  factory TarjetaDinero.pago(int v, {bool compacta = false}) => TarjetaDinero(
         esPago: true,
-        monto: pesos(v),
+        monto: v == 0 && compacta ? 'Sin pago' : pesos(v),
         nota: v > 0 ? 'Entrega este valor al recoger' : 'No debes pagar nada',
+        compacta: compacta,
       );
 
-  factory TarjetaDinero.domicilio(ValorDomicilio d) => TarjetaDinero(
+  factory TarjetaDinero.domicilio(ValorDomicilio d, {bool compacta = false}) => TarjetaDinero(
         esPago: false,
-        monto: pesos(d.valor),
+        monto: pesos(d.valor, siNulo: compacta ? 'Por definir' : 'Sin registrar'),
         nota: d.textoOrigen,
         vacio: d.valor == null,
+        compacta: compacta,
       );
 
   @override
   Widget build(BuildContext context) {
-    final tinta = esPago ? ColoresDomi.naranjaTinta : ColoresDomi.verdeTinta;
+    final tinta = esPago ? const Color(0xFF1849A9) : ColoresDomi.verdeTinta;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: compacta ? const EdgeInsets.all(10) : const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: esPago ? ColoresDomi.naranja50 : ColoresDomi.verde50,
+        color: esPago ? ColoresDomi.azul50 : ColoresDomi.verde50,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: esPago ? const Color(0xFFFFD0B0) : const Color(0xFFBFE3CB), width: 2),
+        border: Border.all(color: esPago ? const Color(0xFFC7D7F8) : const Color(0xFFBFE3CB), width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -729,13 +828,15 @@ class TarjetaDinero extends StatelessWidget {
         const SizedBox(height: 4),
         Text(monto,
             style: TextStyle(
-              fontSize: vacio ? 17 : 23,
+              fontSize: vacio ? 17 : (compacta ? 19 : 23),
               fontWeight: FontWeight.w700,
               color: vacio ? ColoresDomi.tinta2 : ColoresDomi.tinta,
               fontFeatures: const [FontFeature.tabularFigures()],
             )),
-        const SizedBox(height: 2),
-        Text(nota, style: const TextStyle(fontSize: 12, color: ColoresDomi.tinta2)),
+        if (!compacta) ...[
+          const SizedBox(height: 2),
+          Text(nota, style: const TextStyle(fontSize: 12, color: ColoresDomi.tinta2)),
+        ],
       ]),
     );
   }
@@ -837,7 +938,7 @@ class _ConfetiState extends State<Confeti> with SingleTickerProviderStateMixin {
 class _ConfetiPainter extends CustomPainter {
   final double t;
   _ConfetiPainter(this.t);
-  static const _colores = [ColoresDomi.naranja, ColoresDomi.verde, ColoresDomi.azul, ColoresDomi.tinta, Color(0xFFFFB385)];
+  static const _colores = [ColoresDomi.marca, Color(0xFFF2B33D), ColoresDomi.verde, Color(0xFFFFD166), ColoresDomi.marca100];
 
   @override
   void paint(Canvas c, Size s) {
@@ -872,9 +973,11 @@ class BarraInferiorDomi extends StatelessWidget {
   final ValueChanged<int> onTap;
   const BarraInferiorDomi({super.key, required this.indice, required this.onTap});
 
+  /// Orden de las pestañas (ver `EstadoDomi.pestana`).
   static const _tabs = [
     (Icons.home_outlined, Icons.home, 'Inicio'),
     (Icons.history, Icons.history, 'Historial'),
+    (Icons.map_outlined, Icons.map, 'Mapa'),
     (Icons.person_outline, Icons.person, 'Perfil'),
   ];
 
@@ -883,12 +986,12 @@ class BarraInferiorDomi extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: ColoresDomi.linea)),
+        boxShadow: [BoxShadow(color: Color(0x1414161F), blurRadius: 12, offset: Offset(0, -2))],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
           child: Row(children: [
             for (var i = 0; i < _tabs.length; i++)
               Expanded(
@@ -901,23 +1004,14 @@ class BarraInferiorDomi extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          width: 60,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: i == indice ? ColoresDomi.naranja : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Icon(i == indice ? _tabs[i].$2 : _tabs[i].$1,
-                              color: i == indice ? ColoresDomi.tinta : ColoresDomi.gris),
-                        ),
-                        const SizedBox(height: 4),
+                        Icon(i == indice ? _tabs[i].$2 : _tabs[i].$1,
+                            size: 26, color: i == indice ? ColoresDomi.marca : ColoresDomi.gris),
+                        const SizedBox(height: 3),
                         Text(_tabs[i].$3,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: i == indice ? ColoresDomi.tinta : ColoresDomi.gris,
+                              fontWeight: i == indice ? FontWeight.w700 : FontWeight.w500,
+                              color: i == indice ? ColoresDomi.marca : ColoresDomi.gris,
                             )),
                       ]),
                     ),

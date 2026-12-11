@@ -12,7 +12,7 @@ class NotificacionesScreen extends StatelessWidget {
   const NotificacionesScreen({super.key});
 
   static (IconData, Color, Color) _estilo(TipoNotif t) => switch (t) {
-        TipoNotif.nuevo => (Icons.inventory_2_outlined, ColoresDomi.naranjaTinta, ColoresDomi.naranja50),
+        TipoNotif.nuevo => (Icons.inventory_2_outlined, ColoresDomi.marcaTinta, ColoresDomi.marca50),
         TipoNotif.cambio => (Icons.refresh, ColoresDomi.azul, ColoresDomi.azul50),
         TipoNotif.alerta => (Icons.warning_amber_rounded, ColoresDomi.rojo, ColoresDomi.rojo50),
         TipoNotif.sistema => (Icons.account_balance_wallet_outlined, ColoresDomi.gris, ColoresDomi.fondo2),
@@ -97,7 +97,7 @@ class NotificacionesScreen extends StatelessWidget {
               margin: const EdgeInsets.only(top: 6, left: 8),
               width: 10,
               height: 10,
-              decoration: const BoxDecoration(color: ColoresDomi.naranja, shape: BoxShape.circle),
+              decoration: const BoxDecoration(color: ColoresDomi.marca, shape: BoxShape.circle),
             ),
           ),
       ]),

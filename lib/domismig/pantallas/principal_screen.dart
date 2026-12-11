@@ -8,6 +8,7 @@ import '../tema.dart';
 import '../widgets/comunes.dart';
 import 'aceptado_screen.dart';
 import 'historial_screen.dart';
+import 'mapa_screen.dart';
 import 'inicio_screen.dart';
 import 'menu_lateral.dart';
 import 'pedido_activo_screen.dart';
@@ -15,7 +16,7 @@ import 'pedidos_screen.dart';
 import 'perfil_screen.dart';
 
 /// Contenedor principal después de iniciar sesión: barra inferior
-/// (Inicio · Historial · Perfil), menú lateral y aviso de pedido nuevo.
+/// (Inicio · Historial · Mapa · Perfil), menú lateral y aviso de pedido nuevo.
 ///
 /// Regla: con un pedido activo, Inicio muestra la etapa en curso
 /// (recogida o entrega) en lugar de la lista de pedidos.
@@ -73,6 +74,7 @@ class _PrincipalScreenState extends State<PrincipalScreen> {
                 },
               ),
               const HistorialScreen(),
+              const MapaScreen(),
               const PerfilScreen(),
             ]),
             const _AvisoEntrante(),
@@ -127,8 +129,8 @@ class _AvisoEntrante extends StatelessWidget {
                           Container(
                             width: 42,
                             height: 42,
-                            decoration: BoxDecoration(color: ColoresDomi.naranja, borderRadius: BorderRadius.circular(14)),
-                            child: const Icon(Icons.notifications_active_outlined, color: ColoresDomi.tinta),
+                            decoration: BoxDecoration(color: ColoresDomi.marca, borderRadius: BorderRadius.circular(14)),
+                            child: const Icon(Icons.notifications_active_outlined, color: Colors.white),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -151,8 +153,8 @@ class _AvisoEntrante extends StatelessWidget {
                                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PedidosScreen()));
                               },
                               style: FilledButton.styleFrom(
-                                backgroundColor: ColoresDomi.naranja,
-                                foregroundColor: ColoresDomi.tinta,
+                                backgroundColor: ColoresDomi.marca,
+                                foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                 textStyle: const TextStyle(fontWeight: FontWeight.w700),
